@@ -99,6 +99,7 @@ export type AddMinimalPageResult = {
  * defaults are listed in `docs/add-minimal-page.md`. Fails the test when Jahia does not create the page.
  *
  * @example
+ * cy.login();
  * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
  *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
  *     cy.contains(page.area.content[0].properties[0].value);

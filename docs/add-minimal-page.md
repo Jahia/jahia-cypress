@@ -94,12 +94,15 @@ The command yields an `AddMinimalPageResult`:
 `path` and `area.path` are built from the parent and the names, so they are set only when the parent
 is given by path. The default text is at `` `${page.area.path}/text` ``.
 
+The template and the title are set through `template` and `title`, never through `properties`,
+because the command sends its own `j:templateName` and `jcr:title`.
+
 The result holds the values sent to Jahia, not values read back. `properties` and `children` are the
 caller's extra ones: they hold neither the `j:templateName` and `jcr:title` that the command derives
 nor the area.
 
-When Jahia does not create the page, the command fails the test with the error of the mutation, and
-with any `errorPolicy`. The page, the area and the content are one mutation: when a child fails, Jahia
+When Jahia does not create the page, the command fails the test whatever the `errorPolicy`. Its
+message names the error of the mutation when the policy keeps it, which `ignore` does not. The page, the area and the content are one mutation: when a child fails, Jahia
 keeps no page. A test that expects Jahia to refuse a page calls `addPage` and reads its result: with
 the default `errorPolicy` it yields the caught `Error`, so the test asserts its `message`, and it
 yields `errors` only with `errorPolicy: 'all'`.

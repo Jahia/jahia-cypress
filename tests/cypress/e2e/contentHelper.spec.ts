@@ -169,10 +169,12 @@ describe('ContentHelper addMinimalPage', () => {
         });
     });
 
-    it('generates a different name on each call', () => {
+    it('generates a different name, title and text on each call', () => {
         return addMinimalPage({parentPathOrId: parent}).then(first =>
             addMinimalPage({parentPathOrId: parent}).then(second => {
                 expect(second.name).not.to.equal(first.name);
+                expect(second.title).not.to.equal(first.title);
+                expect(second.area.content[0].properties[0].value).not.to.equal(first.area.content[0].properties[0].value);
             }));
     });
 
@@ -235,6 +237,16 @@ describe('ContentHelper addMinimalPage', () => {
         });
 
         addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'});
+    });
+
+    it('fails the test when errorPolicy ignore yields a batch shorter than the nodes sent', done => {
+        nextResult = {data: {jcr: {addNode: {uuid: 'page-uuid', addChildrenBatch: [{uuid: 'area-uuid'}]}}}};
+        cy.once('fail', error => {
+            expect(error.message).to.contain('failed: the mutation yielded no page or no area');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent, children: [{name: 'sidebar', primaryNodeType: 'jnt:contentList'}]}, {errorPolicy: 'ignore'});
     });
 
     it('fails the test when errorPolicy ignore yields a partial batch', done => {
