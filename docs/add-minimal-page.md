@@ -23,7 +23,7 @@ it('renders the page text', () => {
     cy.login();
     addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
         cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
-        cy.contains(page.area.content[0].properties[0].value);
+        cy.contains(page.area.content[0].properties[0].value.replace(/\s+/g, ' ').trim());
     });
 });
 ```
@@ -160,7 +160,9 @@ Use `addMinimalPage` when a test only needs a page that renders some content.
 ## Notes
 
 - The name keeps its faker form in an injection run (`safe: true`), because it goes in the path of
-  the page. Assert the raw value: `cy.contains` matches the text that an escaped page displays. It
-  collapses each run of whitespace in the page text to one space, and not in the value, so collapse it
-  in the value too: `cy.contains(value.replace(/\s+/g, ' '))`.
+  the page. For a plain-text value, such as the default `jnt:text`, assert the raw value:
+  `cy.contains` matches the text that an escaped page displays. It collapses each run of whitespace in
+  the page text to one space, and not in the value, so collapse it in the value too:
+  `cy.contains(value.replace(/\s+/g, ' ').trim())`. A rich-text value, such as the one of a
+  `jnt:bigText`, may be filtered when Jahia saves it, so the page may not display it raw.
 - A test that adds many pages under one parent can pass `name` itself.

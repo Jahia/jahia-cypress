@@ -101,7 +101,7 @@ export type AddMinimalPageResult = {
  * @example
  * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
  *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
- *     cy.contains(page.area.content[0].properties[0].value);
+ *     cy.contains(page.area.content[0].properties[0].value.replace(/\s+/g, ' ').trim());
  * });
  *
  * @param options the page to add, its area and the area content
@@ -140,7 +140,8 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
     }, apolloOptions).then(result => {
         // A failed mutation resolves here instead of failing: as an Error, as `errors`, or with errorPolicy 'ignore' as missing data
         const errors = result instanceof Error ? [result] : (result?.errors ?? []);
-        if (errors.length > 0 || !result?.data?.jcr?.addNode?.addChildrenBatch) {
+        const batch = result?.data?.jcr?.addNode?.addChildrenBatch;
+        if (errors.length > 0 || !batch || batch.length < children.length + 1 || batch.some(node => !node)) {
             const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no page or no area';
             throw new Error(`addMinimalPage: adding the page ${name} under ${parentPathOrId} failed: ${cause}`);
         }

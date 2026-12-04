@@ -12,7 +12,12 @@ let nextResult: unknown = addedNode;
 
 Cypress.Commands.add('apollo', ((options: ApolloCall) => {
     lastCall = options;
-    return cy.wrap(nextResult, {log: false});
+    // The created page yields one node for each child sent
+    const children = options.variables?.children ?? [];
+    const result = nextResult === addedNode ?
+        {data: {jcr: {addNode: {uuid: 'page-uuid', addChildrenBatch: children.map((_child, index) => ({uuid: `child-${index}`}))}}}} :
+        nextResult;
+    return cy.wrap(result, {log: false});
 }) as Cypress.CommandFn<'apollo'>);
 
 describe('ContentHelper addPage', () => {
@@ -221,6 +226,16 @@ describe('ContentHelper addMinimalPage', () => {
         });
 
         addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'});
+    });
+
+    it('fails the test when errorPolicy ignore yields a partial batch', done => {
+        nextResult = {data: {jcr: {addNode: {uuid: 'page-uuid', addChildrenBatch: [{uuid: 'area-uuid'}, null]}}}};
+        cy.once('fail', error => {
+            expect(error.message).to.contain('failed: the mutation yielded no page or no area');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent, children: [{name: 'sidebar', primaryNodeType: 'jnt:contentList'}]}, {errorPolicy: 'ignore'});
     });
 
     it('fails the test when the result holds a page and errors', done => {
