@@ -138,10 +138,10 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
         mixins: mixins,
         children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
     }, apolloOptions).then(result => {
-        // A failed mutation reaches here: cy.apollo yields an Error, `errors`, or with errorPolicy 'ignore' no data
+        // A failed mutation resolves here instead of failing: as an Error, as `errors`, or with errorPolicy 'ignore' as missing data
         const errors = result instanceof Error ? [result] : (result?.errors ?? []);
-        if (errors.length > 0 || !result?.data?.jcr?.addNode) {
-            const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no node';
+        if (errors.length > 0 || !result?.data?.jcr?.addNode?.addChildrenBatch) {
+            const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no page or no area';
             throw new Error(`addMinimalPage: adding the page ${name} under ${parentPathOrId} failed: ${cause}`);
         }
 

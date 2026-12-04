@@ -1,9 +1,9 @@
 # addMinimalPage
 
 `addMinimalPage` adds a `jnt:page` with an area of content under it in one call: the smallest page a
-test can render and assert on. Only the parent is required. Every other value has a default, and
-the generated ones come from [`jfaker`](./jfaker.md), so two runs are very unlikely to create the same
-page and an injection run puts its payloads into the title and the text.
+test can render and assert on. Only the parent is required. The generated values come from
+[`jfaker`](./jfaker.md), so two runs are very unlikely to create the same page and an injection run
+puts its payloads into the title and the text.
 
 It yields every value it used, the generated ones included, so a test reads the name, the title or
 the text back instead of building them itself.
@@ -60,7 +60,7 @@ template displays the area, and that depends on the template set of the site:
 | `templates-system`, `qa-simpleTemplatesSet`             | `pagecontent`                     | `area: 'pagecontent'`   |
 | `templates-web-blue`                                    | `maincontent`                     | `area: 'maincontent'`   |
 
-`dx-base-demo-templates` comes with the Digitall modules, which the suite installs. A test that only
+`dx-base-demo-templates` comes with the Digitall modules, which the Jahia image ships. A test that only
 reads the content by its path, and never displays the page, keeps the default on any template set. A
 test template set that names its templates otherwise takes `template`, such as `template: 'simple'`.
 
@@ -92,8 +92,7 @@ The command yields an `AddMinimalPageResult`:
 ```
 
 `path` and `area.path` are built from the parent and the names, so they are set only when the parent
-is given by path. With a parent given by its identifier, both are `undefined`. The default text is
-at `` `${page.area.path}/text` ``.
+is given by path. The default text is at `` `${page.area.path}/text` ``.
 
 The result holds the values sent to Jahia, not values read back. `properties` and `children` are the
 caller's extra ones: they hold neither the `j:templateName` and `jcr:title` that the command derives
@@ -101,7 +100,9 @@ nor the area.
 
 When Jahia does not create the page, the command fails the test with the error of the mutation, and
 with any `errorPolicy`. The page, the area and the content are one mutation: when a child fails, Jahia
-keeps no page. A test that expects Jahia to refuse a page calls `addPage` and reads its result.
+keeps no page. A test that expects Jahia to refuse a page calls `addPage` and reads its result: with
+the default `errorPolicy` it yields the caught `Error`, so the test asserts its `message`, and it
+yields `errors` only with `errorPolicy: 'all'`.
 
 ## Examples
 
@@ -159,7 +160,7 @@ Use `addMinimalPage` when a test only needs a page that renders some content.
 ## Notes
 
 - The name keeps its faker form in an injection run (`safe: true`), because it goes in the path of
-  the page. The title and the text take the payload. Assert the raw value: `cy.contains` matches the
-  text that an escaped page displays.
-- A generated name is not guaranteed unique. A test that adds many pages under one parent can pass
-  `name` itself.
+  the page. Assert the raw value: `cy.contains` matches the text that an escaped page displays. It
+  collapses each run of whitespace in the page text to one space, and not in the value, so collapse it
+  in the value too: `cy.contains(value.replace(/\s+/g, ' '))`.
+- A test that adds many pages under one parent can pass `name` itself.

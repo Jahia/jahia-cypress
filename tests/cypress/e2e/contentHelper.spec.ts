@@ -7,7 +7,7 @@ import {xssData} from '../../../src/injections/xss-data';
 type ApolloCall = {mutationFile?: string, variables?: any, errorPolicy?: string};
 
 let lastCall: ApolloCall | null = null;
-const addedNode = {data: {jcr: {addNode: {uuid: 'page-uuid'}}}};
+const addedNode = {data: {jcr: {addNode: {uuid: 'page-uuid', addChildrenBatch: [{uuid: 'area-uuid'}]}}}};
 let nextResult: unknown = addedNode;
 
 Cypress.Commands.add('apollo', ((options: ApolloCall) => {
@@ -206,12 +206,31 @@ describe('ContentHelper addMinimalPage', () => {
     it('fails the test when errorPolicy ignore drops the errors of a failed mutation', done => {
         nextResult = {data: null};
         cy.once('fail', error => {
-            expect(error.message).to.contain('failed: the mutation yielded no node');
+            expect(error.message).to.contain('failed: the mutation yielded no page or no area');
             done();
         });
 
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'} as any);
+        addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'});
+    });
+
+    it('fails the test when errorPolicy ignore drops the errors of a failed child', done => {
+        nextResult = {data: {jcr: {addNode: {uuid: 'page-uuid', addChildrenBatch: null}}}};
+        cy.once('fail', error => {
+            expect(error.message).to.contain('failed: the mutation yielded no page or no area');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'});
+    });
+
+    it('fails the test when the result holds a page and errors', done => {
+        nextResult = {...addedNode, errors: [{message: 'Constraint violated'}]};
+        cy.once('fail', error => {
+            expect(error.message).to.contain('failed: Constraint violated');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'all'});
     });
 
     it('adds area-main with one generated jnt:text in the page language', () => {
@@ -305,8 +324,7 @@ describe('ContentHelper addMinimalPage', () => {
     });
 
     it('forwards apollo options', () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return addMinimalPage(page, {errorPolicy: 'ignore'} as any).then(() => {
+        return addMinimalPage(page, {errorPolicy: 'ignore'}).then(() => {
             expect(lastCall.errorPolicy).to.equal('ignore');
         });
     });
