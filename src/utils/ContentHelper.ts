@@ -101,7 +101,7 @@ export type AddMinimalPageResult = {
  * @example
  * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
  *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
- *     cy.contains(page.area.content[0].properties[0].value.replace(/\s+/g, ' ').trim());
+ *     cy.contains(page.area.content[0].properties[0].value);
  * });
  *
  * @param options the page to add, its area and the area content
@@ -113,7 +113,7 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
         parentPathOrId,
         name = jfaker.internet.domainWord({safe: true}),
         template = 'home',
-        title = jfaker.lorem.words(),
+        title = jfaker.lorem.words({safe: true}),
         language = 'en',
         area = 'area-main',
         areaContent,
@@ -125,7 +125,7 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
     const content = areaContent ?? [{
         name: 'text',
         primaryNodeType: 'jnt:text',
-        properties: [{name: 'text', type: 'STRING', value: jfaker.lorem.sentence(), language: language}]
+        properties: [{name: 'text', type: 'STRING', value: jfaker.lorem.sentence({safe: true}), language: language}]
     }];
 
     return addPage({

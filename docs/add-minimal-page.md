@@ -2,8 +2,8 @@
 
 `addMinimalPage` adds a `jnt:page` with an area of content under it in one call: the smallest page a
 test can render and assert on. Only the parent is required. The generated values come from
-[`jfaker`](./jfaker.md), so two runs are very unlikely to create the same page and an injection run
-puts its payloads into the title and the text.
+[`jfaker`](./jfaker.md) with `safe: true`, so two runs are very unlikely to create the same page,
+and an injection run leaves them plain faker values.
 
 It yields every value it used, the generated ones included, so a test reads the name, the title or
 the text back instead of building them itself.
@@ -23,7 +23,7 @@ it('renders the page text', () => {
     cy.login();
     addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
         cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
-        cy.contains(page.area.content[0].properties[0].value.replace(/\s+/g, ' ').trim());
+        cy.contains(page.area.content[0].properties[0].value);
     });
 });
 ```
@@ -37,10 +37,10 @@ it('renders the page text', () => {
 | `parentPathOrId` | Required: the path or the identifier of the parent node.                                        |
 | `name`           | `jfaker.internet.domainWord({safe: true})`                                                      |
 | `template`       | `home`                                                                                          |
-| `title`          | `jfaker.lorem.words()`, stored in `language`                                                    |
+| `title`          | `jfaker.lorem.words({safe: true})`, stored in `language`                                        |
 | `language`       | `en`                                                                                            |
 | `area`           | `area-main`, created as a `jnt:contentList`                                                     |
-| `areaContent`    | One `jnt:text` named `text`, whose text is `jfaker.lorem.sentence()` in `language`              |
+| `areaContent`    | One `jnt:text` named `text`, whose text is `jfaker.lorem.sentence({safe: true})` in `language`  |
 | `properties`     | None. Extra page properties, such as a title in a second language.                              |
 | `children`       | None. Extra nodes, added under the page after the area.                                         |
 | `mixins`         | None. Mixins applied to the page.                                                               |
@@ -159,10 +159,11 @@ Use `addMinimalPage` when a test only needs a page that renders some content.
 
 ## Notes
 
-- The name keeps its faker form in an injection run (`safe: true`), because it goes in the path of
-  the page. For a plain-text value, such as the default `jnt:text`, assert the raw value:
-  `cy.contains` matches the text that an escaped page displays. It collapses each run of whitespace in
-  the page text to one space, and not in the value, so collapse it in the value too:
-  `cy.contains(value.replace(/\s+/g, ' ').trim())`. A rich-text value, such as the one of a
+- The generated values stay plain faker values in an injection run, because the page is the setup of
+  a test, not its subject. A test that wants a payload in the page passes it, such as
+  `title: jfaker.lorem.words()`, and the command stores every value it is given as it is.
+- The assertion of a value you pass is yours. `cy.contains` collapses each run of whitespace in the
+  page text to one space, and not in the value, so a value with such runs needs the same treatment,
+  such as `cy.contains(value.replace(/\s+/g, ' ').trim())`. A rich-text value, such as the one of a
   `jnt:bigText`, may be filtered when Jahia saves it, so the page may not display it raw.
 - A test that adds many pages under one parent can pass `name` itself.

@@ -176,14 +176,23 @@ describe('ContentHelper addMinimalPage', () => {
             }));
     });
 
-    it('keeps the name a faker word and puts the payload in the title and the text in an injection run', () => {
+    it('keeps the name, the title and the text faker values in an injection run', () => {
         jfaker.setDataType('xss');
 
         return addMinimalPage({parentPathOrId: parent}).then(added => {
             const text = added.area.content[0].properties[0].value;
             expect(added.name).to.match(/^[a-z0-9-]+$/);
-            expect(xssData.some(payload => added.title.includes(payload))).to.equal(true);
-            expect(xssData.some(payload => text.includes(payload))).to.equal(true);
+            expect(added.title).to.match(/^[A-Za-z ]+$/);
+            expect(text).to.match(/^[A-Za-z .]+$/);
+        });
+    });
+
+    it('stores a title the caller passes as it is', () => {
+        const title = xssData[0];
+
+        return addMinimalPage({parentPathOrId: parent, title: title}).then(added => {
+            expect(added.title).to.equal(title);
+            expect(lastCall.variables.properties).to.deep.include({name: 'jcr:title', type: 'STRING', value: title, language: 'en'});
         });
     });
 
