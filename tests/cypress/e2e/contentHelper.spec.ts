@@ -1,5 +1,5 @@
 import '../../../src/support/apollo/apollo';
-import {addPage} from '../../../src/utils/ContentHelper';
+import {addPage, addMinimalPage} from '../../../src/utils/ContentHelper';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApolloCall = {mutationFile?: string, variables?: any, errorPolicy?: string};
@@ -115,6 +115,128 @@ describe('ContentHelper addPage', () => {
             template: 'simple'
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         }, {errorPolicy: 'ignore'} as any).then(() => {
+            expect(lastCall.errorPolicy).to.equal('ignore');
+        });
+    });
+});
+
+describe('ContentHelper addMinimalPage', () => {
+    const parent = '/sites/mySite/home';
+    const page = {parentPathOrId: parent, name: 'myPage', template: 'simple', title: 'My page', language: 'en'};
+
+    beforeEach(() => {
+        lastCall = null;
+    });
+
+    it('adds the page the way addPage does', () => {
+        return addMinimalPage(page).then(() => {
+            expect(lastCall.mutationFile).to.equal('graphql/jcr/mutation/addNode.graphql');
+            expect(lastCall.variables.parentPathOrId).to.equal(parent);
+            expect(lastCall.variables.name).to.equal('myPage');
+            expect(lastCall.variables.primaryNodeType).to.equal('jnt:page');
+            expect(lastCall.variables.properties).to.deep.equal([
+                {name: 'j:templateName', type: 'STRING', value: 'simple'},
+                {name: 'jcr:title', type: 'STRING', value: 'My page', language: 'en'}
+            ]);
+        });
+    });
+
+    it('needs only the parent, and generates the name, title and text in en', () => {
+        return addMinimalPage({parentPathOrId: parent}).then(added => {
+            expect(added.name).to.be.a('string').and.not.be.empty;
+            expect(added.title).to.be.a('string').and.not.be.empty;
+            expect(lastCall.variables.name).to.equal(added.name);
+            expect(lastCall.variables.properties).to.deep.equal([
+                {name: 'j:templateName', type: 'STRING', value: 'simple'},
+                {name: 'jcr:title', type: 'STRING', value: added.title, language: 'en'}
+            ]);
+            expect(lastCall.variables.mixins).to.deep.equal([]);
+        });
+    });
+
+    it('adds area-main with one generated jnt:text in the page language', () => {
+        return addMinimalPage({...page, language: 'fr'}).then(() => {
+            const [areaNode] = lastCall.variables.children;
+            expect(areaNode.name).to.equal('area-main');
+            expect(areaNode.primaryNodeType).to.equal('jnt:contentList');
+            expect(areaNode.children).to.have.length(1);
+            expect(areaNode.children[0]).to.deep.include({name: 'text', primaryNodeType: 'jnt:text'});
+            const [textProperty] = areaNode.children[0].properties;
+            expect(textProperty).to.deep.include({name: 'text', type: 'STRING', language: 'fr'});
+            expect(textProperty.value).to.be.a('string').and.not.be.empty;
+        });
+    });
+
+    it('generates the text in the area that only the area option names', () => {
+        return addMinimalPage({parentPathOrId: parent, area: 'pagecontent'}).then(added => {
+            expect(lastCall.variables.children[0].name).to.equal('pagecontent');
+            expect(lastCall.variables.children[0].children[0].primaryNodeType).to.equal('jnt:text');
+            expect(added.area.name).to.equal('pagecontent');
+        });
+    });
+
+    it('names the area and fills it with the given content of any node type', () => {
+        const areaContent = [
+            {name: 'banner', primaryNodeType: 'jnt:bigText', properties: [{name: 'text', type: 'STRING', value: '<p>Bonjour</p>', language: 'fr'}]}
+        ];
+
+        return addMinimalPage({...page, area: 'pagecontent', areaContent: areaContent}).then(() => {
+            expect(lastCall.variables.children).to.deep.equal([
+                {name: 'pagecontent', primaryNodeType: 'jnt:contentList', children: areaContent}
+            ]);
+        });
+    });
+
+    it('adds the default text when the area content is null', () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return addMinimalPage({...page, areaContent: null as any}).then(() => {
+            expect(lastCall.variables.children[0].children[0].primaryNodeType).to.equal('jnt:text');
+        });
+    });
+
+    it('adds an empty area when the area content is an empty array', () => {
+        return addMinimalPage({...page, areaContent: []}).then(() => {
+            expect(lastCall.variables.children).to.deep.equal([
+                {name: 'area-main', primaryNodeType: 'jnt:contentList', children: []}
+            ]);
+        });
+    });
+
+    it('adds the other children after the area, and passes properties and mixins through', () => {
+        const children = [{name: 'sidebar', primaryNodeType: 'jnt:contentList'}];
+        const properties = [{name: 'jcr:title', type: 'STRING', value: 'Ma page', language: 'fr'}];
+
+        return addMinimalPage({...page, children: children, properties: properties, mixins: ['jmix:sitemap']}).then(() => {
+            expect(lastCall.variables.children.map(child => child.name)).to.deep.equal(['area-main', 'sidebar']);
+            expect(lastCall.variables.mixins).to.deep.equal(['jmix:sitemap']);
+            expect(lastCall.variables.properties[0]).to.deep.equal(properties[0]);
+        });
+    });
+
+    it('yields every resolved value, the area and the generated text', () => {
+        return addMinimalPage({parentPathOrId: parent}).then(added => {
+            expect(added).to.deep.include({parentPathOrId: parent, template: 'simple', language: 'en', properties: [], mixins: [], children: []});
+            expect(added.name).to.equal(lastCall.variables.name);
+            expect(added.area.name).to.equal('area-main');
+            expect(added.area.content).to.deep.equal(lastCall.variables.children[0].children);
+        });
+    });
+
+    it('yields the given values and content when the caller sets them', () => {
+        const areaContent = [{name: 'banner', primaryNodeType: 'jnt:bigText', properties: []}];
+        const children = [{name: 'sidebar', primaryNodeType: 'jnt:contentList'}];
+
+        return addMinimalPage({...page, area: 'pagecontent', areaContent: areaContent, children: children, mixins: ['jmix:sitemap']}).then(added => {
+            expect(added).to.deep.include({parentPathOrId: parent, name: 'myPage', template: 'simple', title: 'My page', language: 'en'});
+            expect(added.children).to.deep.equal(children);
+            expect(added.mixins).to.deep.equal(['jmix:sitemap']);
+            expect(added.area).to.deep.equal({name: 'pagecontent', content: areaContent});
+        });
+    });
+
+    it('forwards apollo options', () => {
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        return addMinimalPage(page, {errorPolicy: 'ignore'} as any).then(() => {
             expect(lastCall.errorPolicy).to.equal('ignore');
         });
     });

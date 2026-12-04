@@ -1,4 +1,5 @@
 import {ApolloOptions} from '../support';
+import {jfaker} from '../support/jfaker';
 import {addNode} from './JCRHelper';
 
 export type AddPageOptions = {
@@ -53,4 +54,107 @@ export const addPage = (options: AddPageOptions, apolloOptions: ApolloOptions = 
         children: children,
         mixins: mixins
     }, apolloOptions);
+};
+
+export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Partial<Omit<AddPageOptions, 'parentPathOrId'>> & {
+    /** JCR name of the area list added under the page. Defaults to `area-main`. */
+    area?: string;
+    /**
+     * Nodes added in the area, in `addNode`'s `InputJCRNode` shape. Defaults to one `jnt:text` named
+     * `text`, whose text is a `jfaker` sentence in `language`.
+     */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    areaContent?: any [];
+};
+
+/** The page that `addMinimalPage` added, with every value it used, generated ones included. */
+export type AddMinimalPageResult = {
+    parentPathOrId: string;
+    name: string;
+    template: string;
+    title: string;
+    language: string;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    properties: any [];
+    mixins: string [];
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    children: any [];
+    area: {
+        name: string;
+        /** The nodes put in the area, as sent: the default text, or the caller's `areaContent`. */
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        content: any [];
+    };
+};
+
+/**
+ * Add a `jnt:page` with an area of content under it, the structure a test needs to render a page.
+ * Only `parentPathOrId` is required, and every other option has a default:
+ * - `name`: `jfaker.internet.domainWord({safe: true})`
+ * - `template`: `simple`
+ * - `title`: `jfaker.lorem.words()`, in `language`
+ * - `language`: `en`
+ * - `area`: `area-main`, a `jnt:contentList`
+ * - `areaContent`: one `jnt:text` named `text`, whose text is `jfaker.lorem.sentence()` in `language`
+ * - `properties`, `children`, `mixins`: none
+ *
+ * `children` are added under the page after the area. The values yielded are the ones sent, so with an
+ * `errorPolicy` that lets a failed mutation through they describe a page that may not exist.
+ *
+ * @example
+ * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
+ *     cy.visit(`/cms/render/default/${page.language}${page.parentPathOrId}/${page.name}.html`);
+ *     cy.contains(page.area.content[0].properties[0].value);
+ * });
+ *
+ * @example
+ * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`, area: 'pagecontent', areaContent: [
+ *     {name: 'intro', primaryNodeType: 'jnt:bigText',
+ *      properties: [{name: 'text', type: 'STRING', value: `<p>${jfaker.lorem.paragraph()}</p>`, language: 'en'}]}
+ * ]});
+ *
+ * @param options the page to add, its area and the area content
+ * @param apolloOptions options forwarded to `cy.apollo`
+ * @returns the page, its area and the area content, with the values used to create them
+ */
+export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: ApolloOptions = {}): Cypress.Chainable<AddMinimalPageResult> => {
+    const {
+        parentPathOrId,
+        name = jfaker.internet.domainWord({safe: true}),
+        template = 'simple',
+        title = jfaker.lorem.words(),
+        language = 'en',
+        area = 'area-main',
+        areaContent,
+        properties = [],
+        children = [],
+        mixins = []
+    } = options;
+
+    const content = areaContent ?? [{
+        name: 'text',
+        primaryNodeType: 'jnt:text',
+        properties: [{name: 'text', type: 'STRING', value: jfaker.lorem.sentence(), language: language}]
+    }];
+
+    return addPage({
+        parentPathOrId: parentPathOrId,
+        name: name,
+        template: template,
+        title: title,
+        language: language,
+        properties: properties,
+        mixins: mixins,
+        children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
+    }, apolloOptions).then(() => ({
+        parentPathOrId: parentPathOrId,
+        name: name,
+        template: template,
+        title: title,
+        language: language,
+        properties: properties,
+        mixins: mixins,
+        children: children,
+        area: {name: area, content: content}
+    }));
 };
