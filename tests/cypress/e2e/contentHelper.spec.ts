@@ -7,7 +7,8 @@ import {xssData} from '../../../src/injections/xss-data';
 type ApolloCall = {mutationFile?: string, variables?: any, errorPolicy?: string};
 
 let lastCall: ApolloCall | null = null;
-let nextResult: unknown = {data: {}};
+const addedNode = {data: {jcr: {addNode: {uuid: 'page-uuid'}}}};
+let nextResult: unknown = addedNode;
 
 Cypress.Commands.add('apollo', ((options: ApolloCall) => {
     lastCall = options;
@@ -129,7 +130,7 @@ describe('ContentHelper addMinimalPage', () => {
 
     beforeEach(() => {
         lastCall = null;
-        nextResult = {data: {}};
+        nextResult = addedNode;
     });
 
     afterEach(() => {
@@ -163,6 +164,13 @@ describe('ContentHelper addMinimalPage', () => {
         });
     });
 
+    it('generates a different name on each call', () => {
+        return addMinimalPage({parentPathOrId: parent}).then(first =>
+            addMinimalPage({parentPathOrId: parent}).then(second => {
+                expect(second.name).not.to.equal(first.name);
+            }));
+    });
+
     it('keeps the name a faker word and puts the payload in the title and the text in an injection run', () => {
         jfaker.setDataType('xss');
 
@@ -175,23 +183,35 @@ describe('ContentHelper addMinimalPage', () => {
     });
 
     it('fails the test when Jahia rejects the mutation', done => {
-        nextResult = {data: null, errors: [{message: 'Permission denied'}]};
+        nextResult = {data: null, errors: [{message: 'Permission denied'}, {message: 'Constraint violated'}]};
         cy.once('fail', error => {
-            expect(error.message).to.contain('was not created under /sites/mySite/home').and.contain('Permission denied');
+            expect(error.message).to.contain('adding the page myPage under /sites/mySite/home failed')
+                .and.contain('Permission denied; Constraint violated');
+            done();
+        });
+
+        addMinimalPage(page);
+    });
+
+    it('fails the test when cy.apollo yields a caught error', done => {
+        nextResult = new Error('Network error');
+        cy.once('fail', error => {
+            expect(error.message).to.contain('failed').and.contain('Network error');
             done();
         });
 
         addMinimalPage({parentPathOrId: parent});
     });
 
-    it('fails the test when cy.apollo yields a caught error', done => {
-        nextResult = new Error('Network error');
+    it('fails the test when errorPolicy ignore drops the errors of a failed mutation', done => {
+        nextResult = {data: null};
         cy.once('fail', error => {
-            expect(error.message).to.contain('was not created').and.contain('Network error');
+            expect(error.message).to.contain('failed: the mutation yielded no node');
             done();
         });
 
-        addMinimalPage({parentPathOrId: parent});
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        addMinimalPage({parentPathOrId: parent}, {errorPolicy: 'ignore'} as any);
     });
 
     it('adds area-main with one generated jnt:text in the page language', () => {
@@ -204,6 +224,7 @@ describe('ContentHelper addMinimalPage', () => {
             const [textProperty] = areaNode.children[0].properties;
             expect(textProperty).to.deep.include({name: 'text', type: 'STRING', language: 'fr'});
             expect(textProperty.value).to.be.a('string').and.not.be.empty;
+            expect(lastCall.variables.properties).to.deep.include({name: 'jcr:title', type: 'STRING', value: 'My page', language: 'fr'});
         });
     });
 
@@ -258,8 +279,10 @@ describe('ContentHelper addMinimalPage', () => {
     it('yields the given values and content when the caller sets them', () => {
         const areaContent = [{name: 'banner', primaryNodeType: 'jnt:bigText', properties: []}];
         const children = [{name: 'sidebar', primaryNodeType: 'jnt:contentList'}];
+        const properties = [{name: 'jcr:title', type: 'STRING', value: 'Ma page', language: 'fr'}];
 
-        return addMinimalPage({...page, area: 'pagecontent', areaContent: areaContent, children: children, mixins: ['jmix:sitemap']}).then(added => {
+        return addMinimalPage({...page, area: 'pagecontent', areaContent: areaContent, children: children, properties: properties, mixins: ['jmix:sitemap']}).then(added => {
+            expect(added.properties).to.deep.equal(properties);
             expect(added).to.deep.include({parentPathOrId: parent, name: 'myPage', template: 'simple', title: 'My page', language: 'en'});
             expect(added.children).to.deep.equal(children);
             expect(added.mixins).to.deep.equal(['jmix:sitemap']);

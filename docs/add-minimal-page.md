@@ -99,8 +99,9 @@ The result holds the values sent to Jahia, not values read back. `properties` an
 caller's extra ones: they hold neither the `j:templateName` and `jcr:title` that the command derives
 nor the area.
 
-When Jahia does not create the page, the command fails the test with the error of the mutation. A
-test that expects Jahia to refuse a page calls `addPage` and reads its result.
+When Jahia does not create the page, the command fails the test with the error of the mutation, and
+with any `errorPolicy`. The page, the area and the content are one mutation: when a child fails, Jahia
+keeps no page. A test that expects Jahia to refuse a page calls `addPage` and reads its result.
 
 ## Examples
 

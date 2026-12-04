@@ -56,7 +56,13 @@ export const addPage = (options: AddPageOptions, apolloOptions: ApolloOptions = 
     }, apolloOptions);
 };
 
-export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Partial<Omit<AddPageOptions, 'parentPathOrId'>> & {
+export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Partial<Pick<AddPageOptions, 'name' | 'properties' | 'children' | 'mixins'>> & {
+    /** Value of `j:templateName`. Defaults to `home`. */
+    template?: string;
+    /** Value of `jcr:title`, always stored in `language`. */
+    title?: string;
+    /** Language of the title and of the default text. Defaults to `en`. */
+    language?: string;
     /** JCR name of the area list added under the page. */
     area?: string;
     /** Nodes added in the area, in the `InputJCRNode` shape. */
@@ -132,10 +138,11 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
         mixins: mixins,
         children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
     }, apolloOptions).then(result => {
-        // A failed mutation reaches here: cy.apollo yields it as an Error or as `errors`, and never fails the test
+        // A failed mutation reaches here: cy.apollo yields an Error, `errors`, or with errorPolicy 'ignore' no data
         const errors = result instanceof Error ? [result] : (result?.errors ?? []);
-        if (errors.length > 0) {
-            throw new Error(`addMinimalPage: the page ${name} was not created under ${parentPathOrId}: ${errors.map(error => error.message).join('; ')}`);
+        if (errors.length > 0 || !result?.data?.jcr?.addNode) {
+            const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no node';
+            throw new Error(`addMinimalPage: adding the page ${name} under ${parentPathOrId} failed: ${cause}`);
         }
 
         const path = parentPathOrId.startsWith('/') ? `${parentPathOrId}/${name}` : undefined;
