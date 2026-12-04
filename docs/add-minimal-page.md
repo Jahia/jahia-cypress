@@ -20,7 +20,7 @@ after(() => deleteSite(SITE_KEY));
 
 it('renders the page text', () => {
     addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
-        cy.visit(`/cms/render/default/${page.language}${page.parentPathOrId}/${page.name}.html`);
+        cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
         cy.contains(page.area.content[0].properties[0].value);
     });
 });
@@ -53,6 +53,7 @@ The command yields an `AddMinimalPageResult`:
 ```typescript
 {
     parentPathOrId: '/sites/mySite/home',
+    path: '/sites/mySite/home/grim-backbone',
     name: 'grim-backbone',
     template: 'simple',
     title: 'tempora vero ultio',
@@ -62,6 +63,7 @@ The command yields an `AddMinimalPageResult`:
     children: [],
     area: {
         name: 'area-main',
+        path: '/sites/mySite/home/grim-backbone/area-main',
         content: [{
             name: 'text',
             primaryNodeType: 'jnt:text',
@@ -71,8 +73,9 @@ The command yields an `AddMinimalPageResult`:
 }
 ```
 
-The path of the page is `` `${page.parentPathOrId}/${page.name}` `` when the parent is given by
-path, and the path of the default text is `` `${page.parentPathOrId}/${page.name}/${page.area.name}/text` ``.
+`path` and `area.path` are built from the parent and the names, so they are set only when the parent
+is given by path. With a parent given by its identifier, both are `undefined`. The default text is
+at `` `${page.area.path}/text` ``.
 
 The result holds the values sent to Jahia, not values read back. With an `errorPolicy` that lets a
 failed mutation through, it describes a page that may not exist.
@@ -119,7 +122,7 @@ A subpage under a generated page:
 
 ```typescript
 addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(parent =>
-    addMinimalPage({parentPathOrId: `${parent.parentPathOrId}/${parent.name}`})
+    addMinimalPage({parentPathOrId: parent.path})
 );
 ```
 

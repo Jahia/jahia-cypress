@@ -70,6 +70,8 @@ export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Par
 /** The page that `addMinimalPage` added, with every value it used, generated ones included. */
 export type AddMinimalPageResult = {
     parentPathOrId: string;
+    /** `${parentPathOrId}/${name}`, or undefined when the parent is given by its identifier. */
+    path?: string;
     name: string;
     template: string;
     title: string;
@@ -81,6 +83,8 @@ export type AddMinimalPageResult = {
     children: any [];
     area: {
         name: string;
+        /** `${path}/${name}` of the area, or undefined when `path` is. */
+        path?: string;
         /** The nodes put in the area, as sent: the default text, or the caller's `areaContent`. */
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         content: any [];
@@ -103,7 +107,7 @@ export type AddMinimalPageResult = {
  *
  * @example
  * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
- *     cy.visit(`/cms/render/default/${page.language}${page.parentPathOrId}/${page.name}.html`);
+ *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
  *     cy.contains(page.area.content[0].properties[0].value);
  * });
  *
@@ -146,15 +150,19 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
         properties: properties,
         mixins: mixins,
         children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
-    }, apolloOptions).then(() => ({
-        parentPathOrId: parentPathOrId,
-        name: name,
-        template: template,
-        title: title,
-        language: language,
-        properties: properties,
-        mixins: mixins,
-        children: children,
-        area: {name: area, content: content}
-    }));
+    }, apolloOptions).then(() => {
+        const path = parentPathOrId.startsWith('/') ? `${parentPathOrId}/${name}` : undefined;
+        return {
+            parentPathOrId: parentPathOrId,
+            path: path,
+            name: name,
+            template: template,
+            title: title,
+            language: language,
+            properties: properties,
+            mixins: mixins,
+            children: children,
+            area: {name: area, path: path && `${path}/${area}`, content: content}
+        };
+    });
 };

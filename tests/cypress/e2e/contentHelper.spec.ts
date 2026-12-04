@@ -230,7 +230,21 @@ describe('ContentHelper addMinimalPage', () => {
             expect(added).to.deep.include({parentPathOrId: parent, name: 'myPage', template: 'simple', title: 'My page', language: 'en'});
             expect(added.children).to.deep.equal(children);
             expect(added.mixins).to.deep.equal(['jmix:sitemap']);
-            expect(added.area).to.deep.equal({name: 'pagecontent', content: areaContent});
+            expect(added.area).to.deep.equal({name: 'pagecontent', path: '/sites/mySite/home/myPage/pagecontent', content: areaContent});
+        });
+    });
+
+    it('yields the paths of the page and the area when the parent is a path', () => {
+        return addMinimalPage({...page, area: 'pagecontent'}).then(added => {
+            expect(added.path).to.equal('/sites/mySite/home/myPage');
+            expect(added.area.path).to.equal('/sites/mySite/home/myPage/pagecontent');
+        });
+    });
+
+    it('yields no path when the parent is an identifier', () => {
+        return addMinimalPage({...page, parentPathOrId: 'a1b2c3d4-0000-4000-8000-000000000000'}).then(added => {
+            expect(added.path).to.be.undefined;
+            expect(added.area.path).to.be.undefined;
         });
     });
 
