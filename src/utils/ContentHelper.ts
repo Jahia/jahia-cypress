@@ -57,65 +57,46 @@ export const addPage = (options: AddPageOptions, apolloOptions: ApolloOptions = 
 };
 
 export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Partial<Omit<AddPageOptions, 'parentPathOrId'>> & {
-    /** JCR name of the area list added under the page. Defaults to `area-main`. */
+    /** JCR name of the area list added under the page. */
     area?: string;
-    /**
-     * Nodes added in the area, in `addNode`'s `InputJCRNode` shape. Defaults to one `jnt:text` named
-     * `text`, whose text is a `jfaker` sentence in `language`.
-     */
+    /** Nodes added in the area, in the `InputJCRNode` shape. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     areaContent?: any [];
 };
 
-/** The page that `addMinimalPage` added, with every value it used, generated ones included. */
 export type AddMinimalPageResult = {
     parentPathOrId: string;
-    /** `${parentPathOrId}/${name}`, or undefined when the parent is given by its identifier. */
+    /** Undefined when the parent is given by its identifier. */
     path?: string;
     name: string;
     template: string;
     title: string;
     language: string;
+    /** The caller's extra properties, without the derived `j:templateName` and `jcr:title`. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     properties: any [];
     mixins: string [];
+    /** The caller's extra children, without the area. */
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     children: any [];
     area: {
         name: string;
-        /** `${path}/${name}` of the area, or undefined when `path` is. */
+        /** Undefined when the parent is given by its identifier. */
         path?: string;
-        /** The nodes put in the area, as sent: the default text, or the caller's `areaContent`. */
         // eslint-disable-next-line @typescript-eslint/no-explicit-any
         content: any [];
     };
 };
 
 /**
- * Add a `jnt:page` with an area of content under it, the structure a test needs to render a page.
- * Only `parentPathOrId` is required, and every other option has a default:
- * - `name`: `jfaker.internet.domainWord({safe: true})`
- * - `template`: `simple`
- * - `title`: `jfaker.lorem.words()`, in `language`
- * - `language`: `en`
- * - `area`: `area-main`, a `jnt:contentList`
- * - `areaContent`: one `jnt:text` named `text`, whose text is `jfaker.lorem.sentence()` in `language`
- * - `properties`, `children`, `mixins`: none
- *
- * `children` are added under the page after the area. The values yielded are the ones sent, so with an
- * `errorPolicy` that lets a failed mutation through they describe a page that may not exist.
+ * Add a `jnt:page` with an area of content under it. Only `parentPathOrId` is required: the other
+ * defaults are listed in `docs/add-minimal-page.md`. Fails the test when Jahia does not create the page.
  *
  * @example
  * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
  *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
  *     cy.contains(page.area.content[0].properties[0].value);
  * });
- *
- * @example
- * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`, area: 'pagecontent', areaContent: [
- *     {name: 'intro', primaryNodeType: 'jnt:bigText',
- *      properties: [{name: 'text', type: 'STRING', value: `<p>${jfaker.lorem.paragraph()}</p>`, language: 'en'}]}
- * ]});
  *
  * @param options the page to add, its area and the area content
  * @param apolloOptions options forwarded to `cy.apollo`
@@ -125,7 +106,7 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
     const {
         parentPathOrId,
         name = jfaker.internet.domainWord({safe: true}),
-        template = 'simple',
+        template = 'home',
         title = jfaker.lorem.words(),
         language = 'en',
         area = 'area-main',
@@ -150,7 +131,13 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
         properties: properties,
         mixins: mixins,
         children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
-    }, apolloOptions).then(() => {
+    }, apolloOptions).then(result => {
+        // A failed mutation reaches here: cy.apollo yields it as an Error or as `errors`, and never fails the test
+        const errors = result instanceof Error ? [result] : (result?.errors ?? []);
+        if (errors.length > 0) {
+            throw new Error(`addMinimalPage: the page ${name} was not created under ${parentPathOrId}: ${errors.map(error => error.message).join('; ')}`);
+        }
+
         const path = parentPathOrId.startsWith('/') ? `${parentPathOrId}/${name}` : undefined;
         return {
             parentPathOrId: parentPathOrId,

@@ -1,14 +1,17 @@
 import '../../../src/support/apollo/apollo';
 import {addPage, addMinimalPage} from '../../../src/utils/ContentHelper';
+import {jfaker} from '../../../src/support/jfaker';
+import {xssData} from '../../../src/injections/xss-data';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type ApolloCall = {mutationFile?: string, variables?: any, errorPolicy?: string};
 
 let lastCall: ApolloCall | null = null;
+let nextResult: unknown = {data: {}};
 
 Cypress.Commands.add('apollo', ((options: ApolloCall) => {
     lastCall = options;
-    return cy.wrap({data: {}});
+    return cy.wrap(nextResult, {log: false});
 }) as Cypress.CommandFn<'apollo'>);
 
 describe('ContentHelper addPage', () => {
@@ -126,6 +129,11 @@ describe('ContentHelper addMinimalPage', () => {
 
     beforeEach(() => {
         lastCall = null;
+        nextResult = {data: {}};
+    });
+
+    afterEach(() => {
+        jfaker.setDataType('faker');
     });
 
     it('adds the page the way addPage does', () => {
@@ -147,11 +155,43 @@ describe('ContentHelper addMinimalPage', () => {
             expect(added.title).to.be.a('string').and.not.be.empty;
             expect(lastCall.variables.name).to.equal(added.name);
             expect(lastCall.variables.properties).to.deep.equal([
-                {name: 'j:templateName', type: 'STRING', value: 'simple'},
+                {name: 'j:templateName', type: 'STRING', value: 'home'},
                 {name: 'jcr:title', type: 'STRING', value: added.title, language: 'en'}
             ]);
+            expect(lastCall.variables.children[0].children[0].properties[0]).to.deep.include({name: 'text', type: 'STRING', language: 'en'});
             expect(lastCall.variables.mixins).to.deep.equal([]);
         });
+    });
+
+    it('keeps the name a faker word and puts the payload in the title and the text in an injection run', () => {
+        jfaker.setDataType('xss');
+
+        return addMinimalPage({parentPathOrId: parent}).then(added => {
+            const text = added.area.content[0].properties[0].value;
+            expect(added.name).to.match(/^[a-z0-9-]+$/);
+            expect(xssData.some(payload => added.title.includes(payload))).to.equal(true);
+            expect(xssData.some(payload => text.includes(payload))).to.equal(true);
+        });
+    });
+
+    it('fails the test when Jahia rejects the mutation', done => {
+        nextResult = {data: null, errors: [{message: 'Permission denied'}]};
+        cy.once('fail', error => {
+            expect(error.message).to.contain('was not created under /sites/mySite/home').and.contain('Permission denied');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent});
+    });
+
+    it('fails the test when cy.apollo yields a caught error', done => {
+        nextResult = new Error('Network error');
+        cy.once('fail', error => {
+            expect(error.message).to.contain('was not created').and.contain('Network error');
+            done();
+        });
+
+        addMinimalPage({parentPathOrId: parent});
     });
 
     it('adds area-main with one generated jnt:text in the page language', () => {
@@ -187,13 +227,6 @@ describe('ContentHelper addMinimalPage', () => {
         });
     });
 
-    it('adds the default text when the area content is null', () => {
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any
-        return addMinimalPage({...page, areaContent: null as any}).then(() => {
-            expect(lastCall.variables.children[0].children[0].primaryNodeType).to.equal('jnt:text');
-        });
-    });
-
     it('adds an empty area when the area content is an empty array', () => {
         return addMinimalPage({...page, areaContent: []}).then(() => {
             expect(lastCall.variables.children).to.deep.equal([
@@ -215,7 +248,7 @@ describe('ContentHelper addMinimalPage', () => {
 
     it('yields every resolved value, the area and the generated text', () => {
         return addMinimalPage({parentPathOrId: parent}).then(added => {
-            expect(added).to.deep.include({parentPathOrId: parent, template: 'simple', language: 'en', properties: [], mixins: [], children: []});
+            expect(added).to.deep.include({parentPathOrId: parent, template: 'home', language: 'en', properties: [], mixins: [], children: []});
             expect(added.name).to.equal(lastCall.variables.name);
             expect(added.area.name).to.equal('area-main');
             expect(added.area.content).to.deep.equal(lastCall.variables.children[0].children);

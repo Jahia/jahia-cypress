@@ -2,8 +2,8 @@
 
 `addMinimalPage` adds a `jnt:page` with an area of content under it in one call: the smallest page a
 test can render and assert on. Only the parent is required. Every other value has a default, and
-the generated ones come from [`jfaker`](./jfaker.md), so two runs never create the same page and an
-injection run puts its payloads into the title and the text.
+the generated ones come from [`jfaker`](./jfaker.md), so two runs are very unlikely to create the same
+page and an injection run puts its payloads into the title and the text.
 
 It yields every value it used, the generated ones included, so a test reads the name, the title or
 the text back instead of building them itself.
@@ -15,10 +15,12 @@ import {addMinimalPage, createSite, deleteSite, jfaker} from '@jahia/cypress';
 
 const SITE_KEY = jfaker.internet.domainWord({safe: true});
 
-before(() => createSite(SITE_KEY, {templateSet: 'templates-web-blue', locale: 'en', serverName: 'localhost'}));
+// The default template set of createSite, dx-base-demo-templates, displays area-main
+before(() => createSite(SITE_KEY));
 after(() => deleteSite(SITE_KEY));
 
 it('renders the page text', () => {
+    cy.login();
     addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
         cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
         cy.contains(page.area.content[0].properties[0].value);
@@ -34,7 +36,7 @@ it('renders the page text', () => {
 |------------------|-------------------------------------------------------------------------------------------------|
 | `parentPathOrId` | Required: the path or the identifier of the parent node.                                        |
 | `name`           | `jfaker.internet.domainWord({safe: true})`                                                      |
-| `template`       | `simple`                                                                                        |
+| `template`       | `home`                                                                                          |
 | `title`          | `jfaker.lorem.words()`, stored in `language`                                                    |
 | `language`       | `en`                                                                                            |
 | `area`           | `area-main`, created as a `jnt:contentList`                                                     |
@@ -46,6 +48,22 @@ it('renders the page text', () => {
 `area` and `areaContent` default independently: pass `area` alone and the generated text goes in the
 area it names. `areaContent: []` adds an empty area.
 
+## Template sets
+
+The default `home` template and `area-main` area are what the local `addSimplePage` wrappers of
+jahia-ee, client-cache-control and site-settings-seo create. The page shows the text only when its
+template displays the area, and that depends on the template set of the site:
+
+| Template set of the site                                | Area its `home` template displays | Pass                    |
+|---------------------------------------------------------|-----------------------------------|-------------------------|
+| `dx-base-demo-templates` (Digitall, `createSite` default) | `area-main`                       | nothing                 |
+| `templates-system`, `qa-simpleTemplatesSet`             | `pagecontent`                     | `area: 'pagecontent'`   |
+| `templates-web-blue`                                    | `maincontent`                     | `area: 'maincontent'`   |
+
+`dx-base-demo-templates` comes with the Digitall modules, which the suite installs. A test that only
+reads the content by its path, and never displays the page, keeps the default on any template set. A
+test template set that names its templates otherwise takes `template`, such as `template: 'simple'`.
+
 ## Result
 
 The command yields an `AddMinimalPageResult`:
@@ -55,7 +73,7 @@ The command yields an `AddMinimalPageResult`:
     parentPathOrId: '/sites/mySite/home',
     path: '/sites/mySite/home/grim-backbone',
     name: 'grim-backbone',
-    template: 'simple',
+    template: 'home',
     title: 'tempora vero ultio',
     language: 'en',
     properties: [],
@@ -77,8 +95,12 @@ The command yields an `AddMinimalPageResult`:
 is given by path. With a parent given by its identifier, both are `undefined`. The default text is
 at `` `${page.area.path}/text` ``.
 
-The result holds the values sent to Jahia, not values read back. With an `errorPolicy` that lets a
-failed mutation through, it describes a page that may not exist.
+The result holds the values sent to Jahia, not values read back. `properties` and `children` are the
+caller's extra ones: they hold neither the `j:templateName` and `jcr:title` that the command derives
+nor the area.
+
+When Jahia does not create the page, the command fails the test with the error of the mutation. A
+test that expects Jahia to refuse a page calls `addPage` and reads its result.
 
 ## Examples
 
@@ -136,7 +158,7 @@ Use `addMinimalPage` when a test only needs a page that renders some content.
 ## Notes
 
 - The name keeps its faker form in an injection run (`safe: true`), because it goes in the path of
-  the page. The title and the text take the payload, so an assertion on them in such a run may need
-  [`jfaker.escape()`](./jfaker.md#escapestr-string-string).
+  the page. The title and the text take the payload. Assert the raw value: `cy.contains` matches the
+  text that an escaped page displays.
 - A generated name is not guaranteed unique. A test that adds many pages under one parent can pass
   `name` itself.
