@@ -6,6 +6,11 @@ BASEDIR=$(dirname $(readlink -f $0))
 
 source $BASEDIR/set-env.sh
 
+# Says whether a credential is defined, and its length, so that its value never reaches the log
+set_or_not() {
+  if [[ -n "$1" ]]; then echo "set, ${#1} characters"; else echo "not set"; fi
+}
+
 if [[ -z "$JAHIA_PROCESSING_URL" ]]; then
   echo "JAHIA_PROCESSING_URL not set, defaulting to $JAHIA_URL"
   export JAHIA_PROCESSING_URL="$JAHIA_URL"
@@ -28,10 +33,10 @@ echo " JAHIA_PROCESSING_URL: ${JAHIA_PROCESSING_URL}"
 echo " JAHIA_HOST: ${JAHIA_HOST}"
 echo " JAHIA_PORT: ${JAHIA_PORT}"
 echo " JAHIA_USERNAME: ${JAHIA_USERNAME}"
-echo " JAHIA_PASSWORD: ${JAHIA_PASSWORD}"
+echo " JAHIA_PASSWORD: $(set_or_not "${JAHIA_PASSWORD}")"
 echo " JAHIA_USERNAME_TOOLS: ${JAHIA_USERNAME_TOOLS}"
-echo " JAHIA_PASSWORD_TOOLS: ${JAHIA_PASSWORD_TOOLS}"
-echo " SUPER_USER_PASSWORD: ${SUPER_USER_PASSWORD}"
+echo " JAHIA_PASSWORD_TOOLS: $(set_or_not "${JAHIA_PASSWORD_TOOLS}")"
+echo " SUPER_USER_PASSWORD: $(set_or_not "${SUPER_USER_PASSWORD}")"
 echo " TIMEZONE: ${TIMEZONE}"
 echo " MAILPIT_URL: ${MAILPIT_URL}"
 echo " SMTP_SERVER_URL: ${SMTP_SERVER_URL}"

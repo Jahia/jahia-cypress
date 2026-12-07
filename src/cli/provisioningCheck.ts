@@ -259,7 +259,17 @@ const sleep = (ms: number): Promise<void> => new Promise(resolve => {
     setTimeout(resolve, ms);
 });
 
-const log = (message: string): void => console.log(`[READINESS] ${message}`);
+/**
+ * Hides the credentials of each URL of a message. env.provision.sh writes the Nexus credentials into
+ * the URLs of the manifest, and the check prints those URLs.
+ * A password can hold a `/` or an `@`, so the mask runs to the last `@` of the word, and a URL with
+ * no credentials and an `@` in its path loses its host too.
+ * @param {string} message - A line of the log
+ * @returns {string} The line, with `***` in place of what each URL holds before its last `@`
+ */
+export const maskUrlCredentials = (message: string): string => message.replace(/:\/\/\S*@/g, '://***@');
+
+const log = (message: string): void => console.log(`[READINESS] ${maskUrlCredentials(message)}`);
 
 /**
  * Names an error, down to the errors an AggregateError holds, which is what a connection refused on
