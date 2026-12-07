@@ -181,6 +181,9 @@ Configuration guide for setting up mail server support (`mailpit`) so your tests
 ### Provisioning Readiness Check
 `env.run.sh` checks, once the provisioning ran, that every module of the manifest is installed and started, and stops before Cypress starts when one is missing. Read more [here](./docs/provisioning-readiness.md).
 
+### addMinimalPage
+`addMinimalPage` adds a page with an area of content in one call, from the parent alone: the name, title and text come from `jfaker`, and the template, language and area have defaults. It yields every value it used, so a test reads the generated ones back. Read more [here](./docs/add-minimal-page.md).
+
 ## Open-Source
 
 This is an Open-Source codebase, you can find more details about Open-Source @ Jahia [in this repository](https://github.com/Jahia/open-source)
