@@ -6,7 +6,7 @@ BASEDIR=$(dirname $(readlink -f $0))
 
 source $BASEDIR/set-env.sh
 
-# Says whether a credential is defined, and its length, so that its value never reaches the log
+# Says whether a credential has a value, and its length, so that its value never reaches the log
 set_or_not() {
   if [[ -n "$1" ]]; then echo "set, ${#1} characters"; else echo "not set"; fi
 }

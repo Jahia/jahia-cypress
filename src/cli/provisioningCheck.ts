@@ -263,7 +263,7 @@ const sleep = (ms: number): Promise<void> => new Promise(resolve => {
  * Hides the credentials of each URL of a message. env.provision.sh writes the Nexus credentials into
  * the URLs of the manifest, and the check prints those URLs.
  * A password can hold a `/` or an `@`, so the mask runs to the last `@` of the word, and a URL with
- * no credentials and an `@` in its path loses its host too.
+ * no credentials and an `@` in its path loses everything from its host up to that `@`.
  * @param {string} message - A line of the log
  * @returns {string} The line, with `***` in place of what each URL holds before its last `@`
  */

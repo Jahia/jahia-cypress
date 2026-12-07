@@ -66,7 +66,8 @@ module, with the state the manifest asks for and the states the platform reports
 missing, the line also names the versions that are installed, which points at a failed upgrade.
 
 A URL of the manifest that holds credentials, such as `mvn:https://user:password@host/…`, shows
-them as `***` in each line of the check.
+them as `***` in each line of the check. The mask runs to the last `@` of the URL, so a URL with no
+credentials and an `@` in its path shows `***` from its host to that `@`.
 
 The match of the version is exact. When `installOrUpgradeBundle` asks for a version older than the
 installed one, Jahia logs `Skipping installation of …, a more recent version is already installed`

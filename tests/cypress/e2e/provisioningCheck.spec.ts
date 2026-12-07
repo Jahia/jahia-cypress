@@ -114,6 +114,7 @@ describe('provisioning readiness check, log', () => {
         expect(maskUrlCredentials(line)).to.equal('MISSING cannot read the module id of mvn:https://***@devtools.jahia.com/nexus!org.jahia.modules/foo/1.0');
         expect(maskUrlCredentials('mvn:https://user:p@ss@host/repo!g/a/1')).to.equal('mvn:https://***@host/repo!g/a/1');
         expect(maskUrlCredentials('ok foo (mvn:https://user:ab/cd@host/repo!g/a/1) and more')).to.equal('ok foo (mvn:https://***@host/repo!g/a/1) and more');
+        expect(maskUrlCredentials('a (mvn:https://u:p@h1/r!g/a/1) b (mvn:https://u:p@h2/r!g/b/1)')).to.equal('a (mvn:https://***@h1/r!g/a/1) b (mvn:https://***@h2/r!g/b/1)');
         expect(maskUrlCredentials('ok forms (mvn:org.jahia.modules/forms) on http://jahia:8080')).to.equal('ok forms (mvn:org.jahia.modules/forms) on http://jahia:8080');
     });
 });

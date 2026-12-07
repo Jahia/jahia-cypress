@@ -3,4 +3,4 @@
 "@jahia/cypress": patch
 ---
 
-Stopped printing passwords in the test logs, which now state only whether each password is set and its length.
+Stopped printing passwords in the start-up logs of a test run, and URL credentials in the readiness check.
