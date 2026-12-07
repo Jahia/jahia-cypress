@@ -1,4 +1,5 @@
-import env, {describeSecret} from '../../../src/plugins/env';
+import env from '../../../src/plugins/env';
+import {describeSecret} from '../../../src/secrets';
 
 describe('environment plugin', () => {
     const logged = (): string => (console.log as unknown as sinon.SinonStub).getCalls().map(call => call.args.join(' ')).join('\n');
