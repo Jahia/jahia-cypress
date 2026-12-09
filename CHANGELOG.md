@@ -1,5 +1,9 @@
 # @jahia/cypress Changelog
 
+## 8.10.1
+
+* Fixed the SMTP setup script so that mail stays enabled after a restart of Jahia 8.2.3.8 or later, where the mail configuration file is now created with mail disabled
+
 ## 8.10.0
 
 * Added `enableLogMarker()`, `disableLogMarker()`, and the `JAHIA_LOG_MARKER_ENABLED` env key, to turn the spec and test markers of the Jahia log off, such as before a test that stops Jahia.
