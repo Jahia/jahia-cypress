@@ -1,5 +1,11 @@
 # @jahia/cypress Changelog
 
+## 8.10.0
+
+* Added `enableLogMarker()`, `disableLogMarker()`, and the `JAHIA_LOG_MARKER_ENABLED` env key, to turn the spec and test markers of the Jahia log off, such as before a test that stops Jahia.
+
+* Added `addMinimalPage` to create a page with generated content from its parent alone.
+
 ## 8.9.0
 
 * Configure mail-service in the SMTP setup script on every Jahia version whose core ships the `org.jahia.api.mail` API, which includes 8.2.3.8 and later 8.2.3.x releases
