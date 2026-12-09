@@ -103,7 +103,7 @@ export const logMarker = (message: string): void => {
  * This function sets up hooks to log messages before and after each test and suite execution.
  * It uses a Groovy script to log the messages, which can be useful for tracking test execution in Jahia logs.
  */
-const enableSpecsMarker = (): void => {
+const addLogMarkerHooks = (): void => {
     before(() => {
         logMarker(specMarker('[BEGIN SPEC]', Cypress.spec.name));
     });
@@ -121,4 +121,4 @@ const enableSpecsMarker = (): void => {
     });
 };
 
-export const jahiaLog = {enableSpecsMarker};
+export const jahiaLog = {addLogMarkerHooks};
