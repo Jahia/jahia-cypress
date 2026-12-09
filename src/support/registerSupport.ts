@@ -34,7 +34,7 @@ export const registerSupport = (): void => {
 
     // Register it.since()/describe.since()
     modSince.enable();
-    jahiaLog.enableSpecsMarker();
+    jahiaLog.addLogMarkerHooks();
 
     /**
      * Override Cypress `type()` command to interpret special characters (e.g., {, }, etc.) either literally or as commands.
