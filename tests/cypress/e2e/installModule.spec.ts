@@ -115,6 +115,16 @@ describe('Module provisioning commands', () => {
         });
     });
 
+    it('uninstalls a module with uninstallModule when GraphQL reports a SNAPSHOT release of Jahia 8.2.3', () => {
+        reportedRelease = '8.2.3.0-SNAPSHOT';
+        cy.uninstallModule('my-module');
+        cy.then(() => {
+            expect(resolveJahiaRelease()).to.equal('8.2.3.0');
+            expect(graphqlQueries).to.equal(1);
+            expect(calls).to.deep.equal([{script: [{uninstallModule: 'my-module'}]}]);
+        });
+    });
+
     // The test waits for done(), so a command that does not fail times the test out
     it('fails with a clear error and sends nothing when no Jahia release is known', done => {
         cy.on('fail', error => {
