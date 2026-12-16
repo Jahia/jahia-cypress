@@ -16,42 +16,10 @@ type ModuleStatePoll = {
     attempts: number;
 };
 
-/** The provisioning script key of each operation on a module. */
-export type ModuleProvisioningKeys = {
-    install: string;
-    installAndStart: string;
-    start: string;
-    stop: string;
-    uninstall: string;
-};
+const BUNDLE_KEYS = {install: 'installBundle', installAndStart: 'installAndStartBundle', start: 'startBundle', stop: 'stopBundle', uninstall: 'uninstallBundle'} as const;
+const MODULE_KEYS = {install: 'installModule', installAndStart: 'installAndStartModule', start: 'startModule', stop: 'stopModule', uninstall: 'uninstallModule'} as const;
 
-/**
- * The provisioning script keys of the operations on a module changed name in Jahia 8.2.3.0: each
- * `*Module` key replaced a `*Bundle` key, such as installAndStartModule for installAndStartBundle.
- * A later release still accepts the old keys as deprecated aliases, but an earlier release has no
- * operation for the new keys at all, and sending one to it is a silent no-op, not an error.
- * @param {string} release - The Jahia release, e.g. '8.2.2.0'
- * @returns {ModuleProvisioningKeys} The keys that this release understands
- */
-export const moduleProvisioningKeys = (release: string): ModuleProvisioningKeys => (
-    satisfies(release, '<8.2.3') ?
-        {install: 'installBundle', installAndStart: 'installAndStartBundle', start: 'startBundle', stop: 'stopBundle', uninstall: 'uninstallBundle'} :
-        {install: 'installModule', installAndStart: 'installAndStartModule', start: 'startModule', stop: 'stopModule', uninstall: 'uninstallModule'}
-);
-
-/**
- * Reads the provisioning script keys of the cached Jahia release.
- * @returns {ModuleProvisioningKeys} The keys the running Jahia release understands
- * @throws {Error} When no Jahia release is cached
- */
-const moduleLifecycleKeys = (): ModuleProvisioningKeys => {
-    const release = resolveJahiaRelease();
-    if (!release) {
-        throw new Error(`${JAHIA_VERSION_ENV_VAR} is not set: call modSince.enable() (registerSupport() does) or cacheJahiaRelease() before starting or stopping a module`);
-    }
-
-    return moduleProvisioningKeys(release);
-};
+export type ModuleProvisioningKeys = typeof BUNDLE_KEYS | typeof MODULE_KEYS;
 
 /**
  * Polls the started modules until a module reaches the expected state, rather than trusting the
@@ -152,7 +120,7 @@ export const resolveJahiaRelease = (): string | undefined => {
  * @returns {Cypress.Chainable<string | undefined>} The release, e.g. '8.2.3.0', or undefined when GraphQL reports none
  * @throws {Error} When the GraphQL query fails
  */
-export const fetchJahiaRelease = (): Cypress.Chainable<string | undefined> => {
+export const getJahiaRelease = (): Cypress.Chainable<string | undefined> => {
     const cachedRelease = resolveJahiaRelease();
     if (cachedRelease) {
         return cy.wrap<string | undefined>(cachedRelease, {log: false});
@@ -174,13 +142,14 @@ export const fetchJahiaRelease = (): Cypress.Chainable<string | undefined> => {
  * @returns {Cypress.Chainable<ModuleProvisioningKeys>} The keys the running Jahia release understands
  * @throws {Error} When no Jahia release is cached and GraphQL reports none
  */
-export const fetchModuleProvisioningKeys = (): Cypress.Chainable<ModuleProvisioningKeys> =>
-    fetchJahiaRelease().then(release => {
+export const getModuleProvisioningKeys = (): Cypress.Chainable<ModuleProvisioningKeys> =>
+    getJahiaRelease().then(release => {
         if (!release) {
             throw new Error(`${JAHIA_VERSION_ENV_VAR} is not set and GraphQL reported no Jahia release: no provisioning key can be chosen for a module operation`);
         }
 
-        return moduleProvisioningKeys(release);
+        // Jahia 8.2.3.0 renamed each *Bundle key to *Module, and an older release ignores a *Module key without an error
+        return satisfies(release, '<8.2.3') ? BUNDLE_KEYS : MODULE_KEYS;
     });
 
 /**
@@ -229,9 +198,10 @@ export const waitForModuleActive = (moduleName: string, timeout = 20000): void =
  * @param {string} moduleQualifier - '<symbolic-name>/<version>', e.g. 'request-safety-patch/1.16.0'
  */
 export const startModule = (moduleQualifier: string): void => {
-    const {start} = moduleLifecycleKeys();
-    cy.runProvisioningScript({script: [{[start]: moduleQualifier}]});
-    waitForModuleActive(moduleIdOf(moduleQualifier));
+    getModuleProvisioningKeys().then(({start}) => {
+        cy.runProvisioningScript({script: [{[start]: moduleQualifier}]});
+        waitForModuleActive(moduleIdOf(moduleQualifier));
+    });
 };
 
 /**
@@ -240,7 +210,8 @@ export const startModule = (moduleQualifier: string): void => {
  * @param {string} moduleQualifier - '<symbolic-name>/<version>', e.g. 'request-safety-patch/1.16.0'
  */
 export const stopModule = (moduleQualifier: string): void => {
-    const {stop} = moduleLifecycleKeys();
-    cy.runProvisioningScript({script: [{[stop]: moduleQualifier}]});
-    waitForModuleStopped(moduleIdOf(moduleQualifier));
+    getModuleProvisioningKeys().then(({stop}) => {
+        cy.runProvisioningScript({script: [{[stop]: moduleQualifier}]});
+        waitForModuleStopped(moduleIdOf(moduleQualifier));
+    });
 };

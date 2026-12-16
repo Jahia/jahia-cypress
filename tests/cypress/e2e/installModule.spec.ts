@@ -7,11 +7,8 @@ import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease, resolveJahiaRelease} from '../
 
 type ProvisioningParams = {script: unknown; files?: unknown[]};
 
-// Every call that the stubbed provisioning API received
 let calls: ProvisioningParams[] = [];
-// The release that the stubbed GraphQL API reports, or null when it reports none
 let reportedRelease: string | null = null;
-// How many times the stubbed GraphQL API answered
 let graphqlQueries = 0;
 // cy.apollo() yields a failed query as an Error instead of failing
 let queryError: Error | null = null;
@@ -73,8 +70,8 @@ describe('Module provisioning commands', () => {
         });
     });
 
-    it('installs a module with installModule on a SNAPSHOT release from Jahia 8.2.3', () => {
-        cacheJahiaRelease('8.2.4.0-SNAPSHOT');
+    it('installs a module with installModule on a SNAPSHOT release of Jahia 8.2.3', () => {
+        cacheJahiaRelease('8.2.3.0-SNAPSHOT');
         cy.installModule(moduleFile);
         cy.then(() => {
             expect(calls).to.deep.equal([{script: [{installModule: moduleFile}], files: moduleFiles}]);
@@ -85,7 +82,7 @@ describe('Module provisioning commands', () => {
         cacheJahiaRelease('8.2.2.0');
         cy.uninstallModule('my-module');
         cy.then(() => {
-            expect(calls).to.deep.equal([{script: {fileContent: '- uninstallBundle: "my-module"\n', type: 'application/yaml'}}]);
+            expect(calls).to.deep.equal([{script: [{uninstallBundle: 'my-module'}]}]);
         });
     });
 
@@ -93,13 +90,18 @@ describe('Module provisioning commands', () => {
         cacheJahiaRelease('8.2.3.0');
         cy.uninstallModule('my-module');
         cy.then(() => {
-            expect(calls).to.deep.equal([{script: {fileContent: '- uninstallModule: "my-module"\n', type: 'application/yaml'}}]);
+            expect(calls).to.deep.equal([{script: [{uninstallModule: 'my-module'}]}]);
         });
     });
 
-    it('yields the response of the provisioning API', () => {
+    it('yields the response of the provisioning API on an install', () => {
         cacheJahiaRelease('8.2.3.0');
         cy.installAndStartModule(moduleFile).should('deep.equal', {status: 200});
+    });
+
+    it('yields the response of the provisioning API on an uninstall', () => {
+        cacheJahiaRelease('8.2.3.0');
+        cy.uninstallModule('my-module').should('deep.equal', {status: 200});
     });
 
     it('fetches and caches the Jahia release when none is cached', () => {
@@ -122,6 +124,17 @@ describe('Module provisioning commands', () => {
             return false;
         });
         cy.installAndStartModule(moduleFile);
+    });
+
+    // The test waits for done(), so a command that does not fail times the test out
+    it('fails with a clear error and uninstalls nothing when no Jahia release is known', done => {
+        cy.on('fail', error => {
+            expect(error.message).to.equal(`${JAHIA_VERSION_ENV_VAR} is not set and GraphQL reported no Jahia release: no provisioning key can be chosen for a module operation`);
+            expect(calls).to.deep.equal([]);
+            done();
+            return false;
+        });
+        cy.uninstallModule('my-module');
     });
 
     it('keeps the Apollo client of the test current when it fetches the Jahia release', () => {

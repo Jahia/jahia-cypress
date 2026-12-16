@@ -3,8 +3,8 @@
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
 
-// Intentionally keep explicit path to avoid edge case errors in runtime
-import {fetchModuleProvisioningKeys} from '../../utils/JahiaPlatformHelper';
+// The utils index imports ../support, which loads this file: a direct import avoids the cycle
+import {getModuleProvisioningKeys} from '../../utils/JahiaPlatformHelper';
 
 declare global {
     namespace Cypress {
@@ -16,12 +16,7 @@ declare global {
 }
 
 export const uninstallModule = function (moduleSymbolicName: string): void {
-    fetchModuleProvisioningKeys().then(keys => {
-        cy.runProvisioningScript({
-            script: {
-                fileContent: '- ' + keys.uninstall + ': "' + moduleSymbolicName + '"\n',
-                type: 'application/yaml'
-            }
-        });
+    getModuleProvisioningKeys().then(keys => {
+        cy.runProvisioningScript({script: [{[keys.uninstall]: moduleSymbolicName}]});
     });
 };

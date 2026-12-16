@@ -3,8 +3,8 @@
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
 
-// Intentionally keep explicit path to avoid edge case errors in runtime
-import {fetchModuleProvisioningKeys} from '../../utils/JahiaPlatformHelper';
+// The utils index imports ../support, which loads this file: a direct import avoids the cycle
+import {getModuleProvisioningKeys} from '../../utils/JahiaPlatformHelper';
 
 declare global {
     namespace Cypress {
@@ -16,14 +16,9 @@ declare global {
     }
 }
 
-/**
- * Installs a module file through the provisioning API, with the key that the running Jahia release
- * understands.
- * @param {'install' | 'installAndStart'} operation - The install operation
- * @param {string} moduleFile - The module file, as a fixture path
- */
+// The module file is a fixture path: cy.runProvisioningScript() reads it with cy.fixture()
 const installModuleFile = (operation: 'install' | 'installAndStart', moduleFile: string): void => {
-    fetchModuleProvisioningKeys().then(keys => {
+    getModuleProvisioningKeys().then(keys => {
         cy.runProvisioningScript({
             script: [{[keys[operation]]: moduleFile}],
             files: [{
