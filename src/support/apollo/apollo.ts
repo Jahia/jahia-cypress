@@ -71,13 +71,15 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
         const {queryFile, sourcePackage, ...apolloOptions} = optionsWithDefaultCache as FileQueryOptions & Partial<Cypress.Loggable>;
         cy.fixture(queryFile).then(content => {
             const fileLabel = sourcePackage ? `${queryFile} @ ${sourcePackage}` : queryFile;
-            cy.apollo({query: gql(content), ...apolloOptions, _sourceFile: fileLabel} as ApolloOptions);
+            // Passed on, because cy.apollo() with no subject runs on the current client
+            cy.wrap(apollo, {log: false}).apollo({query: gql(content), ...apolloOptions, _sourceFile: fileLabel} as ApolloOptions);
         });
     } else if (isMutationFile(optionsWithDefaultCache)) {
         const {mutationFile, sourcePackage, ...apolloOptions} = optionsWithDefaultCache as FileMutationOptions & Partial<Cypress.Loggable>;
         cy.fixture(mutationFile).then(content => {
             const fileLabel = sourcePackage ? `${mutationFile} @ ${sourcePackage}` : mutationFile;
-            cy.apollo({mutation: gql(content), ...apolloOptions, _sourceFile: fileLabel} as ApolloOptions);
+            // Passed on, because cy.apollo() with no subject runs on the current client
+            cy.wrap(apollo, {log: false}).apollo({mutation: gql(content), ...apolloOptions, _sourceFile: fileLabel} as ApolloOptions);
         });
     } else {
         const {log = true, ...apolloOptions} = optionsWithDefaultCache;

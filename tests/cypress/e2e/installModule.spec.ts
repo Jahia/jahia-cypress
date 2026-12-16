@@ -1,4 +1,5 @@
 import '../../../src/support/apollo/apollo';
+import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import '../../../src/support/provisioning/runProvisioningScript';
 import {installAndStartModule, installModule} from '../../../src/support/provisioning/installModule';
 import {uninstallModule} from '../../../src/support/provisioning/uninstallModule';
@@ -12,14 +13,20 @@ let calls: ProvisioningParams[] = [];
 let reportedRelease: string | null = null;
 // How many times the stubbed GraphQL API answered
 let graphqlQueries = 0;
+// cy.apollo() yields a failed query as an Error instead of failing
+let queryError: Error | null = null;
 
 const moduleFile = 'assets/my-module-1.0.0.jar';
 const moduleFiles = [{fileName: moduleFile, type: 'text/plain'}];
 
-Cypress.Commands.add('apolloClient', (() => cy.wrap(null)) as Cypress.CommandFn<'apolloClient'>);
+Cypress.Commands.add('apolloClient', apolloClient);
 
 Cypress.Commands.add('apollo', (() => {
     graphqlQueries++;
+    if (queryError) {
+        return cy.wrap(queryError);
+    }
+
     const version = reportedRelease ? {release: reportedRelease} : null;
     return cy.wrap({data: {admin: {jahia: {version}}}});
 }) as Cypress.CommandFn<'apollo'>);
@@ -38,6 +45,7 @@ describe('Module provisioning commands', () => {
         calls = [];
         reportedRelease = null;
         graphqlQueries = 0;
+        queryError = null;
         Cypress.env(JAHIA_VERSION_ENV_VAR, '');
     });
 
@@ -109,6 +117,24 @@ describe('Module provisioning commands', () => {
     it('fails with a clear error and sends nothing when no Jahia release is known', done => {
         cy.on('fail', error => {
             expect(error.message).to.equal(`${JAHIA_VERSION_ENV_VAR} is not set and GraphQL reported no Jahia release: no provisioning key can be chosen for a module operation`);
+            expect(calls).to.deep.equal([]);
+            done();
+            return false;
+        });
+        cy.installAndStartModule(moduleFile);
+    });
+
+    it('keeps the Apollo client of the test current when it fetches the Jahia release', () => {
+        reportedRelease = '8.2.3.0';
+        cy.wrap('client of the test', {log: false}).as('currentApolloClient');
+        cy.installModule(moduleFile);
+        cy.get('@currentApolloClient').should('equal', 'client of the test');
+    });
+
+    it('fails with the error of the GraphQL query and sends nothing when the query fails', done => {
+        queryError = new Error('Response not successful: Received status code 401');
+        cy.on('fail', error => {
+            expect(error.message).to.contain('Received status code 401');
             expect(calls).to.deep.equal([]);
             done();
             return false;

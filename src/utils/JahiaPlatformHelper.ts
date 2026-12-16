@@ -110,15 +110,20 @@ export const JAHIA_VERSION_ENV_VAR = 'CYPRESS_JAHIA_VERSION';
  *       it('Crawl pages', {baseUrl: serverURL.origin}, () => { ... })
  *       In such case(s) this call will fail because the GraphQL endpoint will not be found at the root of the host.
  *       To prevent such failure, we ensure GraphQL client uses full Jahia url as configured in env variable.
+ *       The query runs on a client of its own, so the current Apollo client of the test stays current.
+ * @throws {Error} When the GraphQL query fails
  */
 export const getJahiaVersion = (): Cypress.Chainable => {
-    return cy.apolloClient({url: Cypress.env('JAHIA_URL') || Cypress.config().baseUrl}).then(() => {
-        return cy.apollo({
-            fetchPolicy: 'no-cache',
-            queryFile: 'graphql/jcr/query/getJahiaVersion.graphql'
-        }).then(result => {
-            return result?.data?.admin.jahia.version;
-        });
+    return cy.apolloClient({url: Cypress.env('JAHIA_URL') || Cypress.config().baseUrl}, {log: true, setCurrentApolloClient: false}).apollo({
+        fetchPolicy: 'no-cache',
+        queryFile: 'graphql/jcr/query/getJahiaVersion.graphql'
+    }).then(result => {
+        // A failed query resolves here as an Error instead of failing
+        if (result instanceof Error) {
+            throw new Error(`getJahiaVersion: the GraphQL query of the Jahia version failed: ${result.message}`);
+        }
+
+        return result?.data?.admin.jahia.version;
     });
 };
 
@@ -141,16 +146,16 @@ export const resolveJahiaRelease = (): string | undefined => {
 };
 
 /**
- * Returns the cached Jahia release, or fetches it from the GraphQL API and caches it without the
+ * Yields the cached Jahia release, or fetches it from the GraphQL API and caches it without the
  * `-SNAPSHOT` suffix. Caches nothing when GraphQL reports no release: an empty cache skips every
  * gated test, while a placeholder release would run the ones gated on an upper bound such as '<8.2.4'.
- * @returns The release, e.g. '8.2.3.0', or undefined when none could be fetched.
+ * @returns {Cypress.Chainable<string | undefined>} The release, e.g. '8.2.3.0', or undefined when GraphQL reports none
+ * @throws {Error} When the GraphQL query fails
  */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-export const fetchJahiaRelease = (): Cypress.Chainable<any> => {
+export const fetchJahiaRelease = (): Cypress.Chainable<string | undefined> => {
     const cachedRelease = resolveJahiaRelease();
     if (cachedRelease) {
-        return cy.wrap(cachedRelease, {log: false});
+        return cy.wrap<string | undefined>(cachedRelease, {log: false});
     }
 
     return getJahiaVersion().then(version => {
@@ -159,7 +164,7 @@ export const fetchJahiaRelease = (): Cypress.Chainable<any> => {
         }
 
         // Wrapped, because a then() callback that returns undefined yields the previous subject instead
-        return cy.wrap(resolveJahiaRelease(), {log: false});
+        return cy.wrap<string | undefined>(resolveJahiaRelease(), {log: false});
     });
 };
 
