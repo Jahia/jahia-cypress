@@ -3,6 +3,9 @@
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
 
+// Intentionally keep explicit path to avoid edge case errors in runtime
+import {fetchModuleProvisioningKeys} from '../../utils/JahiaPlatformHelper';
+
 declare global {
     namespace Cypress {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -13,10 +16,12 @@ declare global {
 }
 
 export const uninstallModule = function (moduleSymbolicName: string): void {
-    cy.runProvisioningScript({
-        script: {
-            fileContent: '- uninstallModule: "' + moduleSymbolicName + '"\n',
-            type: 'application/yaml'
-        }
+    fetchModuleProvisioningKeys().then(keys => {
+        cy.runProvisioningScript({
+            script: {
+                fileContent: '- ' + keys.uninstall + ': "' + moduleSymbolicName + '"\n',
+                type: 'application/yaml'
+            }
+        });
     });
 };

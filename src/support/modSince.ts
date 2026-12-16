@@ -1,6 +1,6 @@
 import {satisfies, validate} from 'compare-versions';
 // Intentionally keep explicit path to avoid edge case errors in runtime
-import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease, getJahiaVersion, resolveJahiaRelease} from '../utils/JahiaPlatformHelper';
+import {JAHIA_VERSION_ENV_VAR, fetchJahiaRelease, resolveJahiaRelease} from '../utils/JahiaPlatformHelper';
 
 declare global {
     // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -100,29 +100,6 @@ const skipReason = (scope: string, title: string, required: string): string => {
     return current ?
         `[${scope}] Skipping "${title}" — ${JAHIA_VERSION_ENV_VAR}="${current}" does not satisfy ${toRange(required)}.` :
         `[${scope}] Skipping "${title}" — ${JAHIA_VERSION_ENV_VAR} is not set. Required: ${required}.`;
-};
-
-/**
- * Returns the cached Jahia release, or fetches it from the GraphQL API and caches it without the
- * `-SNAPSHOT` suffix. Caches nothing when GraphQL reports no release: an empty cache skips every
- * gated test, while a placeholder release would run the ones gated on an upper bound such as '<8.2.4'.
- * @returns The release, e.g. '8.2.3.0', or undefined when none could be fetched.
- */
-// eslint-disable-next-line @typescript-eslint/no-explicit-any
-const initializeVersionSupport = (): Cypress.Chainable<any> => {
-    const cachedRelease = resolveJahiaRelease();
-    if (cachedRelease) {
-        return cy.wrap(cachedRelease, {log: false});
-    }
-
-    return getJahiaVersion().then(version => {
-        if (version?.release) {
-            cacheJahiaRelease(version.release);
-        }
-
-        // Wrapped, because a then() callback that returns undefined yields the previous subject instead
-        return cy.wrap(resolveJahiaRelease(), {log: false});
-    });
 };
 
 type HookRegistrar = (titleOrFn: string | Mocha.Func, fn?: Mocha.Func) => void;
@@ -281,7 +258,7 @@ export const registerVersionSupport = (): void => {
  */
 function enable(): void {
     registerVersionSupport();
-    before(() => initializeVersionSupport());
+    before(() => fetchJahiaRelease());
 }
 
 /** Public API for Jahia version-gated testing. */

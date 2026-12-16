@@ -16,23 +16,41 @@ type ModuleStatePoll = {
     attempts: number;
 };
 
+/** The provisioning script key of each operation on a module. */
+export type ModuleProvisioningKeys = {
+    install: string;
+    installAndStart: string;
+    start: string;
+    stop: string;
+    uninstall: string;
+};
+
 /**
- * The provisioning script keys for a module's lifecycle changed name in Jahia 8.2.3.0:
- * startModule/stopModule replaced startBundle/stopBundle. A later release still accepts the old
- * keys as deprecated aliases, but an earlier release has no operation for the new keys at all, and
- * sending one to it is a silent no-op, not an error.
- * @returns {{start: string; stop: string}} The keys the running Jahia release understands
+ * The provisioning script keys of the operations on a module changed name in Jahia 8.2.3.0: each
+ * `*Module` key replaced a `*Bundle` key, such as installAndStartModule for installAndStartBundle.
+ * A later release still accepts the old keys as deprecated aliases, but an earlier release has no
+ * operation for the new keys at all, and sending one to it is a silent no-op, not an error.
+ * @param {string} release - The Jahia release, e.g. '8.2.2.0'
+ * @returns {ModuleProvisioningKeys} The keys that this release understands
+ */
+export const moduleProvisioningKeys = (release: string): ModuleProvisioningKeys => (
+    satisfies(release, '<8.2.3') ?
+        {install: 'installBundle', installAndStart: 'installAndStartBundle', start: 'startBundle', stop: 'stopBundle', uninstall: 'uninstallBundle'} :
+        {install: 'installModule', installAndStart: 'installAndStartModule', start: 'startModule', stop: 'stopModule', uninstall: 'uninstallModule'}
+);
+
+/**
+ * Reads the provisioning script keys of the cached Jahia release.
+ * @returns {ModuleProvisioningKeys} The keys the running Jahia release understands
  * @throws {Error} When no Jahia release is cached
  */
-const moduleLifecycleKeys = (): { start: string; stop: string } => {
+const moduleLifecycleKeys = (): ModuleProvisioningKeys => {
     const release = resolveJahiaRelease();
     if (!release) {
         throw new Error(`${JAHIA_VERSION_ENV_VAR} is not set: call modSince.enable() (registerSupport() does) or cacheJahiaRelease() before starting or stopping a module`);
     }
 
-    return satisfies(release, '<8.2.3') ?
-        {start: 'startBundle', stop: 'stopBundle'} :
-        {start: 'startModule', stop: 'stopModule'};
+    return moduleProvisioningKeys(release);
 };
 
 /**
@@ -121,6 +139,44 @@ export const resolveJahiaRelease = (): string | undefined => {
     const release = Cypress.env(JAHIA_VERSION_ENV_VAR);
     return typeof release === 'string' && release.trim() !== '' ? release : undefined;
 };
+
+/**
+ * Returns the cached Jahia release, or fetches it from the GraphQL API and caches it without the
+ * `-SNAPSHOT` suffix. Caches nothing when GraphQL reports no release: an empty cache skips every
+ * gated test, while a placeholder release would run the ones gated on an upper bound such as '<8.2.4'.
+ * @returns The release, e.g. '8.2.3.0', or undefined when none could be fetched.
+ */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const fetchJahiaRelease = (): Cypress.Chainable<any> => {
+    const cachedRelease = resolveJahiaRelease();
+    if (cachedRelease) {
+        return cy.wrap(cachedRelease, {log: false});
+    }
+
+    return getJahiaVersion().then(version => {
+        if (version?.release) {
+            cacheJahiaRelease(version.release);
+        }
+
+        // Wrapped, because a then() callback that returns undefined yields the previous subject instead
+        return cy.wrap(resolveJahiaRelease(), {log: false});
+    });
+};
+
+/**
+ * Yields the provisioning script keys of the running Jahia release: the cached release, or the one
+ * that GraphQL reports.
+ * @returns {Cypress.Chainable<ModuleProvisioningKeys>} The keys the running Jahia release understands
+ * @throws {Error} When no Jahia release is cached and GraphQL reports none
+ */
+export const fetchModuleProvisioningKeys = (): Cypress.Chainable<ModuleProvisioningKeys> =>
+    fetchJahiaRelease().then(release => {
+        if (!release) {
+            throw new Error(`${JAHIA_VERSION_ENV_VAR} is not set and GraphQL reported no Jahia release: no provisioning key can be chosen for a module operation`);
+        }
+
+        return moduleProvisioningKeys(release);
+    });
 
 /**
  * Lists the started modules with their version, using the GraphQL dashboard API.
