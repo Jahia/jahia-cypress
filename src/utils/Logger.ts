@@ -13,6 +13,8 @@
  *       It tells the logger to log only messages with the given level and above.
  */
 
+import {maskSecrets} from '../support/maskSecrets';
+
 /**
  * ENV variable to store the logging verbosity level
  */
@@ -152,7 +154,7 @@ function warning(message: string): Cypress.Chainable {
  * @returns {Cypress.Chainable} - Cypress chainable object
  */
 function json(level: LEVEL, text: string): Cypress.Chainable {
-    return _send_(level, JSON.stringify(text, null, 2));
+    return _send_(level, JSON.stringify(maskSecrets(text), null, 2));
 }
 
 /**

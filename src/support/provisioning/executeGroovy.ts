@@ -3,6 +3,8 @@
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
 
+import {maskSecrets} from '../maskSecrets';
+
 declare global {
     namespace Cypress {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
@@ -31,7 +33,7 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
     const startTime = Date.now();
 
     const replacementsLabel = replacements && Object.keys(replacements).length > 0 ?
-        ` — ${JSON.stringify(replacements)}` :
+        ` — ${JSON.stringify(maskSecrets(replacements))}` :
         '';
 
     const logger = Cypress.log({
@@ -42,7 +44,7 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
         consoleProps: () => ({
             Script: scriptFile,
             'Script Content': scriptContent ?? '(loading...)',
-            Replacements: replacements ?? {},
+            Replacements: maskSecrets(replacements ?? {}),
             Server: jahiaServer.url,
             Duration: duration === undefined ? 'pending' : `${duration}ms`,
             Result: result

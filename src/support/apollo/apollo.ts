@@ -7,6 +7,7 @@ import {ApolloClient, ApolloQueryResult, FetchResult, MutationOptions, QueryOpti
 import {DocumentNode} from '@apollo/client/core';
 import gql from 'graphql-tag';
 import {FieldNode, getOperationAST, print} from 'graphql';
+import {maskSecrets} from '../maskSecrets';
 
 declare global {
     namespace Cypress {
@@ -93,7 +94,7 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
         const variables = (apolloOptions as any).variables;
         const sourceLabel = (optionsWithDefaultCache as any)._sourceFile ? ` (${(optionsWithDefaultCache as any)._sourceFile})` : '';
         const variablesLabel = variables && Object.keys(variables).length > 0 ?
-            ` — ${JSON.stringify(variables)}` :
+            ` — ${JSON.stringify(maskSecrets(variables))}` :
             '';
 
         if (log) {
@@ -108,7 +109,7 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
                     const hasErrors = (errors?.length > 0) || isCaughtError;
                     return {
                         Operation: operationLabel,
-                        Variables: variables ?? {},
+                        Variables: maskSecrets(variables ?? {}),
                         [`${opType} Body`]: queryBody,
                         Duration: duration === undefined ? 'pending' : `${duration}ms`,
                         Status: hasErrors ?
