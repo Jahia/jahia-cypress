@@ -35,7 +35,7 @@ export const registerSupport = (): void => {
 
     // Register it.since()/describe.since()
     modSince.enable();
-    jahiaLog.enableSpecsMarker();
+    jahiaLog.addLogMarkerHooks();
     sessionCleanup.enable();
 
     /**

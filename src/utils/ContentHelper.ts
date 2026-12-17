@@ -1,4 +1,5 @@
 import {ApolloOptions} from '../support';
+import {jfaker} from '../support/jfaker';
 import {addNode} from './JCRHelper';
 
 export type AddPageOptions = {
@@ -53,4 +54,111 @@ export const addPage = (options: AddPageOptions, apolloOptions: ApolloOptions = 
         children: children,
         mixins: mixins
     }, apolloOptions);
+};
+
+export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Partial<Pick<AddPageOptions, 'name' | 'properties' | 'children' | 'mixins'>> & {
+    /** Value of `j:templateName`. Defaults to `home`. */
+    template?: string;
+    /** Value of `jcr:title`, always stored in `language`. */
+    title?: string;
+    /** Language of the title and of the default text. Defaults to `en`. */
+    language?: string;
+    /** JCR name of the area list added under the page. */
+    area?: string;
+    /** Nodes added in the area, in the `InputJCRNode` shape. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    areaContent?: any [];
+};
+
+export type AddMinimalPageResult = {
+    parentPathOrId: string;
+    /** Undefined when the parent is given by its identifier. */
+    path?: string;
+    name: string;
+    template: string;
+    title: string;
+    language: string;
+    /** The caller's extra properties, without the derived `j:templateName` and `jcr:title`. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    properties: any [];
+    mixins: string [];
+    /** The caller's extra children, without the area. */
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    children: any [];
+    area: {
+        name: string;
+        /** Undefined when the parent is given by its identifier. */
+        path?: string;
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        content: any [];
+    };
+};
+
+/**
+ * Add a `jnt:page` with an area of content under it. Only `parentPathOrId` is required: the other
+ * defaults are listed in `docs/add-minimal-page.md`. Fails the test when Jahia does not create the page.
+ *
+ * @example
+ * cy.login();
+ * addMinimalPage({parentPathOrId: `/sites/${SITE_KEY}/home`}).then(page => {
+ *     cy.visit(`/cms/render/default/${page.language}${page.path}.html`);
+ *     cy.contains(page.area.content[0].properties[0].value);
+ * });
+ *
+ * @param options the page to add, its area and the area content
+ * @param apolloOptions options forwarded to `cy.apollo`
+ * @returns the page, its area and the area content, with the values used to create them
+ */
+export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: ApolloOptions = {}): Cypress.Chainable<AddMinimalPageResult> => {
+    const {
+        parentPathOrId,
+        name = jfaker.internet.domainWord({safe: true}),
+        template = 'home',
+        title = jfaker.lorem.words({safe: true}),
+        language = 'en',
+        area = 'area-main',
+        areaContent,
+        properties = [],
+        children = [],
+        mixins = []
+    } = options;
+
+    const content = areaContent ?? [{
+        name: 'text',
+        primaryNodeType: 'jnt:text',
+        properties: [{name: 'text', type: 'STRING', value: jfaker.lorem.sentence({safe: true}), language: language}]
+    }];
+
+    return addPage({
+        parentPathOrId: parentPathOrId,
+        name: name,
+        template: template,
+        title: title,
+        language: language,
+        properties: properties,
+        mixins: mixins,
+        children: [{name: area, primaryNodeType: 'jnt:contentList', children: content}, ...children]
+    }, apolloOptions).then(result => {
+        // A failed mutation resolves here instead of failing: as an Error, as `errors`, or with errorPolicy 'ignore' as missing data
+        const errors = result instanceof Error ? [result] : (result?.errors ?? []);
+        const batch = result?.data?.jcr?.addNode?.addChildrenBatch;
+        if (errors.length > 0 || !batch || batch.length < children.length + 1 || batch.some(node => !node)) {
+            const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no page or no area';
+            throw new Error(`addMinimalPage: adding the page ${name} under ${parentPathOrId} failed: ${cause}`);
+        }
+
+        const path = parentPathOrId.startsWith('/') ? `${parentPathOrId}/${name}` : undefined;
+        return {
+            parentPathOrId: parentPathOrId,
+            path: path,
+            name: name,
+            template: template,
+            title: title,
+            language: language,
+            properties: properties,
+            mixins: mixins,
+            children: children,
+            area: {name: area, path: path && `${path}/${area}`, content: content}
+        };
+    });
 };

@@ -3,6 +3,25 @@
 const loggerScript = 'groovy/logger.groovy';
 const delimeters = {spec: '='.repeat(20), test: '-'.repeat(20)};
 
+/** Cypress env key that turns the spec and test markers off when it is false. */
+export const JAHIA_LOG_MARKER_ENABLED = 'JAHIA_LOG_MARKER_ENABLED';
+
+/** Turns the markers back on for the rest of the current spec. */
+export const enableLogMarker = (): void => {
+    Cypress.env(JAHIA_LOG_MARKER_ENABLED, true);
+};
+
+/** Turns the markers off for the rest of the current spec, such as before a test that stops Jahia. */
+export const disableLogMarker = (): void => {
+    Cypress.env(JAHIA_LOG_MARKER_ENABLED, false);
+};
+
+// CYPRESS_JAHIA_LOG_MARKER_ENABLED=false may reach Cypress.env as the string 'false'
+const logMarkerEnabled = (): boolean => {
+    const value = Cypress.env(JAHIA_LOG_MARKER_ENABLED);
+    return value !== false && value !== 'false';
+};
+
 /**
  * Escapes text for the inside of a Groovy double-quoted string. `executeGroovy` substitutes the
  * message into `logger.info("MESSAGE")` as is, so a `"` ends the string early, and a `$` or a `\`
@@ -71,7 +90,11 @@ const withPreservedCookies = (fn: () => void): void => {
  * Writes a marker to the Jahia log.
  * @param message - The marker to log.
  */
-const logMarker = (message: string): void => {
+export const logMarker = (message: string): void => {
+    if (!logMarkerEnabled()) {
+        return;
+    }
+
     withPreservedCookies(() => cy.executeGroovy(loggerScript, {MESSAGE: escapeGroovyString(message)}));
 };
 
@@ -80,7 +103,7 @@ const logMarker = (message: string): void => {
  * This function sets up hooks to log messages before and after each test and suite execution.
  * It uses a Groovy script to log the messages, which can be useful for tracking test execution in Jahia logs.
  */
-const enableSpecsMarker = (): void => {
+const addLogMarkerHooks = (): void => {
     before(() => {
         logMarker(specMarker('[BEGIN SPEC]', Cypress.spec.name));
     });
@@ -98,4 +121,4 @@ const enableSpecsMarker = (): void => {
     });
 };
 
-export const jahiaLog = {enableSpecsMarker};
+export const jahiaLog = {addLogMarkerHooks};
