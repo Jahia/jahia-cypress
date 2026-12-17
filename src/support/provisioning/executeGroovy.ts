@@ -116,6 +116,8 @@ export const executeGroovy = function (
     });
 
     return cy.fixture(scriptFile, 'utf-8').then((content: string) => {
+        // The token picks the format of the values: a script that reads it gets them as one encoded object, and any
+        // other script keeps its own placeholders, replaced with text as before
         const fileReplacements = content.includes(GROOVY_PARAMS) ?
             {[GROOVY_PARAMS]: encodeParams(replacements)} :
             toText(replacements);
