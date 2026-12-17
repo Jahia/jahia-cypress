@@ -34,20 +34,55 @@ const serverDefaults: JahiaServer = {
     password: Cypress.env('SUPER_USER_PASSWORD')
 };
 
+/**
+ * Gives the name of a script file without its folders, as jahia.log names the script.
+ * @param scriptFile - The path of the script in the fixtures, such as `groovy/admin/createUser.groovy`.
+ * @returns The file name, such as `createUser.groovy`.
+ */
 const fileName = (scriptFile: string): string => scriptFile.substring(scriptFile.lastIndexOf('/') + 1);
 
-// Base64 has no character that a Groovy string treats as special, so no value can change the script
+/**
+ * Turns the values of a script into the Groovy expression that replaces `__GROOVY_PARAMS__`. The values travel as
+ * JSON encoded in Base64, which has no character that a Groovy string treats as special, so no value can change the
+ * script.
+ * @param params - The values, of any JSON type.
+ * @returns A Groovy expression that evaluates to the values, as a map.
+ */
 const encodeParams = (params: GroovyReplacements): string => {
     const base64 = Cypress.Buffer.from(JSON.stringify(params), 'utf8').toString('base64');
     return `new groovy.json.JsonSlurper().parseText(new String('${base64}'.decodeBase64(), 'UTF-8'))`;
 };
 
+/**
+ * Turns each value into text, for a script that does not read `__GROOVY_PARAMS__` and has each key replaced as is.
+ * @param replacements - The values, keyed by the placeholder that each one replaces.
+ * @returns The same keys, each with the text of its value.
+ */
 const toText = (replacements: GroovyReplacements): { [key: string]: string } =>
     Object.fromEntries(Object.entries(replacements).map(([key, value]) => [key, String(value)]));
 
+/**
+ * Applies the replacements to a script, as `runProvisioningScript` does before it sends the script, to show the
+ * script that Jahia receives in the console of the command.
+ * @param content - The text of the script.
+ * @param replacements - The text of each placeholder.
+ * @returns The script with each placeholder replaced.
+ */
 const replaceAll = (content: string, replacements: { [key: string]: string }): string =>
     Object.keys(replacements).reduce((text, key) => text.replaceAll(key, replacements[key]), content);
 
+/**
+ * Runs a Groovy script of the fixtures on Jahia, through the provisioning API.
+ *
+ * A script that contains `__GROOVY_PARAMS__` gets its values as one object (`def params = __GROOVY_PARAMS__`), which
+ * no character of a value can break. Any other script has each key of `replacements` replaced with the text of its
+ * value.
+ * @param scriptFile - The path of the script in the fixtures folder.
+ * @param replacementsOrNull - The values of the script; `null` or nothing for none.
+ * @param jahiaServerOrNull - The Jahia server that runs the script; the server of the tests by default.
+ * @param options - `failOnError` (default `true`) fails the test when Jahia answers `.failed` for the script.
+ * @returns The result of the script, such as `.installed`, or `.failed` when `failOnError` is `false`.
+ */
 export const executeGroovy = function (
     scriptFile: string,
     replacementsOrNull?: GroovyReplacements | null,

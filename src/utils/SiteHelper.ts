@@ -1,5 +1,13 @@
 import {JahiaServer} from '../support';
 
+/**
+ * Creates a site using the Groovy fixture. Does nothing when a site with this key exists.
+ * @param {string} siteKey Key of the site to create.
+ * @param {object} config Template set, server name and default locale of the site, and its languages as a
+ * comma-separated list. The languages default to the locale.
+ * @param {JahiaServer} jahiaServer Optional Jahia server that creates the site, such as a node of a cluster.
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
+ */
 // eslint-disable-next-line default-param-last
 export const createSite = (siteKey: string, config: {languages?: string, templateSet: string, serverName: string, locale: string} = {templateSet: 'dx-base-demo-templates', serverName: 'localhost', locale: 'en'}, jahiaServer?: JahiaServer): Cypress.Chainable => {
     return cy.executeGroovy('groovy/admin/createSite.groovy', {
@@ -11,6 +19,12 @@ export const createSite = (siteKey: string, config: {languages?: string, templat
     }, jahiaServer);
 };
 
+/**
+ * Deletes a site using the Groovy fixture. Does nothing when no site has this key.
+ * @param {string} siteKey Key of the site to delete.
+ * @param {JahiaServer} jahiaServer Optional Jahia server that deletes the site, such as a node of a cluster.
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
+ */
 export const deleteSite = (siteKey: string, jahiaServer?: JahiaServer): Cypress.Chainable => {
     return cy.executeGroovy('groovy/admin/deleteSite.groovy', {siteKey}, jahiaServer);
 };
@@ -32,6 +46,13 @@ export const disableModule = (moduleName: string, siteKey: string): void => {
     });
 };
 
+/**
+ * Changes the server name of a site using the Groovy fixture. Does nothing when no site has this key.
+ * @param {string} siteKey Key of the site to change.
+ * @param {object} config The new server name of the site.
+ * @param {JahiaServer} jahiaServer Optional Jahia server that changes the site, such as a node of a cluster.
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
+ */
 // eslint-disable-next-line default-param-last
 export const editSite = (siteKey: string, config: {serverName: string} = {serverName: 'localhost'}, jahiaServer?: JahiaServer): Cypress.Chainable => {
     return cy.executeGroovy('groovy/admin/editSite.groovy', {siteKey, serverName: config.serverName}, jahiaServer);
