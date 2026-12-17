@@ -1,5 +1,7 @@
 import {apollo, apolloClient} from './apollo';
-import {executeGroovy, runProvisioningScript, installModule, installAndStartModule, uninstallModule} from './provisioning';
+import {executeGroovy, runProvisioningScript} from './provisioning';
+// The utils index imports ../support, which loads this file: a direct import avoids the cycle
+import {installModule, installAndStartModule, uninstallModule} from '../utils/ModuleHelper';
 import {login, loginAndStoreSession} from './login';
 import {logout} from './logout';
 import {fixture} from './fixture';

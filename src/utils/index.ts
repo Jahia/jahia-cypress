@@ -5,6 +5,7 @@ export * from './UsersHelper';
 export * from './VanityUrlHelper';
 export * from './ClusterHelper';
 export * from './JahiaPlatformHelper';
+export * from './ModuleHelper';
 export * from './GraphQLHelper';
 export * from './SAMHelper';
 export * from './ExportHelper';

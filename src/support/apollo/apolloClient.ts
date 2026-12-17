@@ -13,7 +13,7 @@ declare global {
     namespace Cypress {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         interface Chainable<Subject> {
-            apolloClient(config?: HostConfig): Chainable<ApolloClient<NormalizedCacheObject>>
+            apolloClient(config?: HostConfig, options?: ApolloClientOptions): Chainable<ApolloClient<NormalizedCacheObject>>
         }
     }
 }
