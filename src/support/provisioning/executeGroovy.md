@@ -19,6 +19,12 @@ cy.executeGroovy('script.groovy', null, {url: 'http://jahia-processing.jahia.net
 
 The name of the script file, in fixtures folder
 
+#### &gt; replacements (`object`)
+
+The values of the script. A script that reads `__GROOVY_PARAMS__` receives them as one object, of any JSON type, and
+no character of a value can break the script: see [Passing values safely](#passing-values-safely). Any other script has
+each key replaced with the text of its value.
+
 #### &gt; jahiaServer (`JahiaServer`)
 
 A Jahia server can be specified if there is a need to use something other than default. This is useful when using Jahia in cluster, if there is a need to redirect a provisioning script to a specific Jahia server (for example a processig node).
@@ -26,6 +32,11 @@ A Jahia server can be specified if there is a need to use something other than d
 - url: (`string`) : The url of the server (for example: http://processing.jahia.net:8080)
 - username: (`string`) : Root user
 - password: (`string`) : Password for the root user
+
+#### &gt; options (`ExecuteGroovyOptions`)
+
+- failOnError: (`boolean`, default `true`) : Fails the test when Jahia answers `.failed` for the script. Pass `false`
+  when the test expects the script to fail, or polls the script until it succeeds.
 
 ### Yields
 
@@ -38,6 +49,45 @@ Will execute the `script.groovy` from fixtures folder and log the result :
 ```
 cy.executeGroovy("script.groovy").then(result => { console.log(result) })
 ```
+
+Expects the script to fail:
+
+```
+cy.executeGroovy('compare.groovy', {LABEL: 'before'}, undefined, {failOnError: false}).should('eq', '.failed')
+```
+
+## Passing values safely
+
+A script that reads its values with `__GROOVY_PARAMS__` takes them as one JSON object, encoded in Base64. No character
+of a value, such as `"`, `'`, `$` or `\`, can then break the script or run as Groovy code. Write the token once, without
+quotes:
+
+```groovy
+def params = __GROOVY_PARAMS__
+
+log.info("Find site {} for {}", params.siteKey, params.userName)
+```
+
+```
+cy.executeGroovy('groovy/findSite.groovy', {siteKey, userName})
+```
+
+`executeGroovy` finds the token in the script, and sends the values in this form by itself. A value keeps its JSON type
+in the script: text, number, boolean, list or object. A script without the token has each key replaced with the text of
+its value, which a `"` or a `$` of the value can break: use the token for any value that a test generates, such as a
+name, a password or the data of `jfaker`.
+
+## Upgrading to 9.0.0
+
+- `executeGroovy` fails the test when a script fails. Pass `{failOnError: false}` where a test expects a failure, or
+  polls a script with `cy.waitUntil` until it succeeds.
+- The scripts of `groovy/admin/` read `__GROOVY_PARAMS__`, and the helpers that run them pass their values as an
+  object: `createUser`, `deleteUser`, `createGroup`, `deleteGroup`, `addUserToGroup`, `createSite`, `editSite` and
+  `deleteSite`. A project that calls one of these scripts with `executeGroovy` calls the helper instead.
+- A copy of one of these scripts in the fixtures of a project, at the same path, replaces the script of the library,
+  and no longer gets its values: `createUser`, `createSite` and `addUserToGroup` then fail, and the other helpers do
+  nothing. Delete the copies, or make them read `__GROOVY_PARAMS__`.
+- These helpers yield the result of their script, and fail the test when the script fails.
 
 ## Rules
 
@@ -54,7 +104,8 @@ cy.executeGroovy("script.groovy").then(result => { console.log(result) })
 When clicking on `groovy` within the command log, the console outputs the following:
 
 - **Script**: The name of the Groovy script file executed.
-- **Replacements**: The replacement map applied to the script, if any.
+- **Script Content**: The script as Jahia receives it, its values encoded when it reads `__GROOVY_PARAMS__`.
+- **Replacements**: The values of the script, if any, with the value of each key that names a password masked.
 - **Server**: The Jahia server URL targeted.
 - **Duration**: Elapsed time from invocation to completion.
 - **Result**: The first operation result returned by the provisioning API.
