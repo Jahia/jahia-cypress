@@ -4,7 +4,7 @@
 /// <reference types="cypress" />
 
 import {satisfies} from 'compare-versions';
-import {JAHIA_VERSION_ENV_VAR, getJahiaRelease} from './JahiaPlatformHelper';
+import {JAHIA_VERSION_ENV_VAR, ensureJahiaRelease} from './JahiaPlatformHelper';
 
 declare global {
     namespace Cypress {
@@ -91,7 +91,7 @@ const moduleIdOf = (moduleQualifier: string): string => moduleQualifier.split('/
  * @throws {Error} When no Jahia release is cached and GraphQL reports none
  */
 export const getModuleProvisioningKeys = (): Cypress.Chainable<ModuleProvisioningKeys> =>
-    getJahiaRelease().then(release => {
+    ensureJahiaRelease().then(release => {
         if (!release) {
             throw new Error(`${JAHIA_VERSION_ENV_VAR} is not set and GraphQL reported no Jahia release: no provisioning key can be chosen for a module operation`);
         }

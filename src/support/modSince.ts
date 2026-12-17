@@ -1,6 +1,6 @@
 import {satisfies, validate} from 'compare-versions';
 // Intentionally keep explicit path to avoid edge case errors in runtime
-import {JAHIA_VERSION_ENV_VAR, getJahiaRelease, resolveJahiaRelease} from '../utils/JahiaPlatformHelper';
+import {JAHIA_VERSION_ENV_VAR, ensureJahiaRelease, resolveJahiaRelease} from '../utils/JahiaPlatformHelper';
 
 declare global {
     // eslint-disable-next-line @typescript-eslint/no-namespace
@@ -258,7 +258,7 @@ export const registerVersionSupport = (): void => {
  */
 function enable(): void {
     registerVersionSupport();
-    before(() => getJahiaRelease());
+    before(() => ensureJahiaRelease());
 }
 
 /** Public API for Jahia version-gated testing. */

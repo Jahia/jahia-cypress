@@ -51,7 +51,7 @@ export const resolveJahiaRelease = (): string | undefined => {
  * @returns {Cypress.Chainable<string | undefined>} The release, e.g. '8.2.3.0', or undefined when GraphQL reports none
  * @throws {Error} When the GraphQL query fails
  */
-export const getJahiaRelease = (): Cypress.Chainable<string | undefined> => {
+export const ensureJahiaRelease = (): Cypress.Chainable<string | undefined> => {
     const cachedRelease = resolveJahiaRelease();
     if (cachedRelease) {
         return cy.wrap<string | undefined>(cachedRelease, {log: false});
