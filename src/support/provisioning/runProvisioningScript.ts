@@ -1,4 +1,5 @@
 import RequestOptions = Cypress.RequestOptions;
+import {maskSecrets} from '../maskSecrets';
 
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
@@ -176,7 +177,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
     const scriptSummary = getScriptSummary(script);
     const replacementsFromFiles = files
         ?.filter(f => f.replacements && Object.keys(f.replacements).length > 0)
-        .map(f => `${f.fileName}: ${JSON.stringify(f.replacements)}`);
+        .map(f => `${f.fileName}: ${JSON.stringify(maskSecrets(f.replacements))}`);
 
     if (options.log) {
         logger = Cypress.log({
@@ -186,7 +187,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
             message: `${scriptSummary} @ ${jahiaServer.url}`,
             consoleProps: () => {
                 return {
-                    Script: script,
+                    Script: maskSecrets(script),
                     Operations: isFormFile(script) ?
                         undefined :
                         script?.map(op => `${Object.keys(op)[0]}: ${Object.values(op)[0]}`),
@@ -196,7 +197,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
                     'HTTP Status': response ? `${response.status} ${response.statusText}` : 'pending',
                     Duration: response ? `${response.duration}ms` : 'pending',
                     Result: result,
-                    Response: response
+                    Response: maskSecrets(response)
                 };
             }
         });
