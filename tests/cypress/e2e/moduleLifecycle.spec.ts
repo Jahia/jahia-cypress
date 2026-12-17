@@ -1,7 +1,8 @@
 import '../../../src/support/apollo/apollo';
 import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import '../../../src/support/provisioning/runProvisioningScript';
-import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease, startModule, stopModule, waitForModuleActive} from '../../../src/utils/JahiaPlatformHelper';
+import {startModule, stopModule, waitForModuleActive} from '../../../src/support/provisioning/moduleOperations';
+import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease} from '../../../src/utils/JahiaPlatformHelper';
 
 type StringDictionary = {[key: string]: string};
 
@@ -42,7 +43,7 @@ Cypress.Commands.add('runProvisioningScript', ((params: {script: StringDictionar
     return cy.wrap(null);
 }) as Cypress.CommandFn<'runProvisioningScript'>);
 
-describe('JahiaPlatformHelper module lifecycle', () => {
+describe('Module lifecycle helpers', () => {
     beforeEach(() => {
         startedModules = {};
         scripts = [];

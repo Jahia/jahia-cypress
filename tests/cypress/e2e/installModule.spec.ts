@@ -1,8 +1,7 @@
 import '../../../src/support/apollo/apollo';
 import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import '../../../src/support/provisioning/runProvisioningScript';
-import {installAndStartModule, installModule} from '../../../src/support/provisioning/installModule';
-import {uninstallModule} from '../../../src/support/provisioning/uninstallModule';
+import {installAndStartModule, installModule, uninstallModule} from '../../../src/support/provisioning/moduleOperations';
 import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease, resolveJahiaRelease} from '../../../src/utils/JahiaPlatformHelper';
 
 type ProvisioningParams = {script: unknown; files?: unknown[]};
