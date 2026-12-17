@@ -105,7 +105,7 @@ When clicking on `groovy` within the command log, the console outputs the follow
 
 - **Script**: The name of the Groovy script file executed.
 - **Script Content**: The script as Jahia receives it, its values encoded when it reads `__GROOVY_PARAMS__`.
-- **Replacements**: The values of the script, if any, with the value of each key that names a password masked.
+- **Replacements**: The values of the script, if any.
 - **Server**: The Jahia server URL targeted.
 - **Duration**: Elapsed time from invocation to completion.
 - **Result**: The first operation result returned by the provisioning API.

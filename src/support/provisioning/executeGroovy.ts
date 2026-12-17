@@ -45,9 +45,6 @@ const encodeParams = (params: GroovyReplacements): string => {
 const toText = (replacements: GroovyReplacements): { [key: string]: string } =>
     Object.fromEntries(Object.entries(replacements).map(([key, value]) => [key, String(value)]));
 
-const masked = (replacements: GroovyReplacements): GroovyReplacements =>
-    Object.fromEntries(Object.entries(replacements).map(([key, value]) => [key, /password/i.test(key) ? '***' : value]));
-
 const replaceAll = (content: string, replacements: { [key: string]: string }): string =>
     Object.keys(replacements).reduce((text, key) => text.replaceAll(key, replacements[key]), content);
 
@@ -66,7 +63,7 @@ export const executeGroovy = function (
     const jahiaServer = jahiaServerOrNull ?? serverDefaults;
     const failOnError = options?.failOnError ?? true;
 
-    const replacementsLabel = Object.keys(replacements).length > 0 ? ` — ${JSON.stringify(masked(replacements))}` : '';
+    const replacementsLabel = Object.keys(replacements).length > 0 ? ` — ${JSON.stringify(replacements)}` : '';
 
     const logger = Cypress.log({
         autoEnd: false,
@@ -76,7 +73,7 @@ export const executeGroovy = function (
         consoleProps: () => ({
             Script: scriptFile,
             'Script Content': scriptContent ?? '(loading...)',
-            Replacements: masked(replacements),
+            Replacements: replacements,
             Server: jahiaServer.url,
             Duration: duration === undefined ? 'pending' : `${duration}ms`,
             Result: result
