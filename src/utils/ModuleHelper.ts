@@ -4,8 +4,7 @@
 /// <reference types="cypress" />
 
 import {satisfies} from 'compare-versions';
-// The utils index imports ../support, which loads this file: a direct import avoids the cycle
-import {JAHIA_VERSION_ENV_VAR, getJahiaRelease} from '../../utils/JahiaPlatformHelper';
+import {JAHIA_VERSION_ENV_VAR, getJahiaRelease} from './JahiaPlatformHelper';
 
 declare global {
     namespace Cypress {
