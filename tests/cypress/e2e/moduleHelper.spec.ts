@@ -1,6 +1,8 @@
 import '../../../src/support/apollo/apollo';
+import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import '../../../src/support/provisioning/runProvisioningScript';
-import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease, startModule, stopModule, waitForModuleActive} from '../../../src/utils/JahiaPlatformHelper';
+import {startModule, stopModule, waitForModuleActive} from '../../../src/utils/ModuleHelper';
+import {JAHIA_VERSION_ENV_VAR, cacheJahiaRelease} from '../../../src/utils/JahiaPlatformHelper';
 
 type StringDictionary = {[key: string]: string};
 
@@ -11,6 +13,9 @@ let scripts: StringDictionary[][] = [];
 // How many more dashboard polls answer before a start or a stop takes effect
 let pollsBeforeEffect = 0;
 let pendingEffect: (() => void) | null = null;
+let reportedRelease: string | null = null;
+
+Cypress.Commands.add('apolloClient', apolloClient);
 
 Cypress.Commands.add('apollo', (() => {
     if (pendingEffect && pollsBeforeEffect-- <= 0) {
@@ -19,7 +24,8 @@ Cypress.Commands.add('apollo', (() => {
     }
 
     const modules = Object.entries(startedModules).map(([id, version]) => ({id, version}));
-    return cy.wrap({data: {dashboard: {modules}}});
+    const version = reportedRelease ? {release: reportedRelease} : null;
+    return cy.wrap({data: {dashboard: {modules}, admin: {jahia: {version}}}});
 }) as Cypress.CommandFn<'apollo'>);
 
 Cypress.Commands.add('runProvisioningScript', ((params: {script: StringDictionary[]}) => {
@@ -37,12 +43,13 @@ Cypress.Commands.add('runProvisioningScript', ((params: {script: StringDictionar
     return cy.wrap(null);
 }) as Cypress.CommandFn<'runProvisioningScript'>);
 
-describe('JahiaPlatformHelper module lifecycle', () => {
+describe('ModuleHelper module lifecycle', () => {
     beforeEach(() => {
         startedModules = {};
         scripts = [];
         pollsBeforeEffect = 0;
         pendingEffect = null;
+        reportedRelease = null;
     });
 
     it('starts a module with startBundle before Jahia 8.2.3', () => {
@@ -91,10 +98,25 @@ describe('JahiaPlatformHelper module lifecycle', () => {
         });
     });
 
-    it('throws a clear error when no Jahia release is cached', () => {
+    it('starts a module with the key of the Jahia release that GraphQL reports when none is cached', () => {
         Cypress.env(JAHIA_VERSION_ENV_VAR, '');
-        expect(() => startModule('my-module/1.0.0')).to.throw(`${JAHIA_VERSION_ENV_VAR} is not set`);
-        expect(scripts).to.deep.equal([]);
+        reportedRelease = '8.2.2.0';
+        startModule('my-module/1.0.0');
+        cy.then(() => {
+            expect(scripts).to.deep.equal([[{startBundle: 'my-module/1.0.0'}]]);
+        });
+    });
+
+    // The test waits for done(), so a command that does not fail times the test out
+    it('fails with a clear error and sends nothing when no Jahia release is known', done => {
+        Cypress.env(JAHIA_VERSION_ENV_VAR, '');
+        cy.on('fail', error => {
+            expect(error.message).to.contain(`${JAHIA_VERSION_ENV_VAR} is not set`);
+            expect(scripts).to.deep.equal([]);
+            done();
+            return false;
+        });
+        stopModule('my-module/1.0.0');
     });
 
     it('fails when the module never reports ACTIVE within the timeout', () => {

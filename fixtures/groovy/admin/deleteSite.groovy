@@ -1,3 +1,4 @@
+import org.jahia.services.content.JCRTemplate
 import org.jahia.services.sites.JahiaSitesService
 
 // @jahia/cypress replaces the token with the values of the call: siteKey
@@ -6,7 +7,11 @@ if (!params.siteKey) {
     throw new IllegalArgumentException("deleteSite.groovy needs siteKey, and got ${params.keySet()}")
 }
 
-JahiaSitesService sitesService = JahiaSitesService.getInstance();
-if (sitesService.getSiteByKey(params.siteKey as String) != null) {
-    sitesService.removeSite(sitesService.getSiteByKey(params.siteKey as String));
-}
+String siteKey = params.siteKey as String
+JahiaSitesService sitesService = JahiaSitesService.getInstance()
+JCRTemplate.getInstance().doExecuteWithSystemSession({ session ->
+    if (sitesService.siteExists(siteKey, session)) {
+        sitesService.removeSite(sitesService.getSiteByKey(siteKey, session))
+    }
+    return null
+})
