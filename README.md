@@ -121,7 +121,7 @@ A `describe.since(...)` suite that is skipped runs none of its hooks either: its
 
 `it.skip.since(...)` and `describe.skip.since(...)` are always skipped (same behavior as Cypress `skip`, with a version argument for consistency).
 
-Jahia version is fetched in a root `before()` hook and stored in environment variable `CYPRESS_JAHIA_VERSION`. To read it in a test or a hook, call `resolveJahiaRelease()`, which returns the release without the `-SNAPSHOT` suffix (e.g. `'8.2.3.0'`). It is not available while the spec file loads, because the root `before()` has not run yet. When the query of the version fails, the root `before()` fails, and so does every test of the spec: check `JAHIA_URL` and `SUPER_USER_PASSWORD`.
+Jahia version is fetched in a root `before()` hook and stored in environment variable `CYPRESS_JAHIA_VERSION`. To read it in a test or a hook, call `resolveJahiaRelease()`, which returns the release without the `-SNAPSHOT` suffix (e.g. `'8.2.3.0'`). It is not available while the spec file loads, because the root `before()` has not run yet. When the query of the version fails, the root `before()` fails, and so does every test of the spec: check `JAHIA_URL` and `SUPER_USER_PASSWORD`. `getJahiaRelease()` yields the release too, and reads it from GraphQL when none is stored. `getModuleProvisioningKeys()` yields the provisioning operations that this release supports, such as `installAndStartBundle` before 8.2.3.0 and `installAndStartModule` from it.
 ```typescript
 it.since('8.2.0', 'shows the new dashboard widget', () => {
     // test body
