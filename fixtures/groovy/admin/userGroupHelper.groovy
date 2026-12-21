@@ -5,13 +5,19 @@ import org.jahia.services.usermanager.JahiaGroupManagerService
 import org.jahia.services.usermanager.JahiaUserManagerService
 import javax.jcr.RepositoryException
 
+// @jahia/cypress replaces the token with the values of the call: operation, groupName, siteKey, hidden
+def params = __GROOVY_PARAMS__
+if (!(params.operation in ['create', 'delete']) || !params.groupName) {
+    throw new IllegalArgumentException("userGroupHelper.groovy needs operation (create or delete) and groupName, and got ${params}")
+}
+
 JahiaGroupManagerService groupManagerService = JahiaGroupManagerService.getInstance();
 
 JCRTemplate.getInstance().doExecuteWithSystemSession(session -> {
-    String operation = "OPERATION";
-    String groupName = "GROUPNAME"
-    String siteKey = "SITEKEY".equals("") ? null : "SITEKEY";
-    boolean hidden = Boolean.parseBoolean("HIDDEN")
+    String operation = params.operation
+    String groupName = params.groupName
+    String siteKey = params.siteKey ?: null
+    boolean hidden = params.hidden == true
     log.info("{} : {}", operation, groupName)
     switch (operation) {
         case "create":

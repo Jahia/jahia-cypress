@@ -3,36 +3,102 @@
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
 
+import {JahiaServer} from './runProvisioningScript';
+
+/**
+ * The values of a Groovy script. A script that reads `__GROOVY_PARAMS__` takes values of any JSON type; any other
+ * script takes text, which replaces each key in the script.
+ */
+export type GroovyReplacements = { [key: string]: unknown };
+
+export type ExecuteGroovyOptions = {
+    /** Fails the test when Jahia answers `.failed` for the script. Defaults to `true`. */
+    failOnError?: boolean;
+};
+
 declare global {
     namespace Cypress {
         // eslint-disable-next-line @typescript-eslint/no-unused-vars
         interface Chainable<Subject> {
-            executeGroovy(scriptFile: string, replacements?: { [key: string]: string }, jahiaServer?: JahiaServer): Chainable<any>
+            executeGroovy(scriptFile: string, replacements?: GroovyReplacements, jahiaServer?: JahiaServer, options?: ExecuteGroovyOptions): Chainable<any>
         }
     }
 }
 
-type JahiaServer = {
-    url: string;
-    username: string;
-    password: string
-}
+/** The placeholder of a script that reads its values as one object: `def params = __GROOVY_PARAMS__` */
+export const GROOVY_PARAMS = '__GROOVY_PARAMS__';
 
-const serverDefaults = {
+const serverDefaults: JahiaServer = {
     url: Cypress.config().baseUrl,
     username: 'root',
     password: Cypress.env('SUPER_USER_PASSWORD')
 };
 
-export const executeGroovy = function (scriptFile: string, replacements?: { [key: string]: string }, jahiaServer: JahiaServer = serverDefaults): void {
+/**
+ * Gives the name of a script file without its folders, as jahia.log names the script.
+ * @param scriptFile - The path of the script in the fixtures, such as `groovy/admin/createUser.groovy`.
+ * @returns The file name, such as `createUser.groovy`.
+ */
+const fileName = (scriptFile: string): string => scriptFile.substring(scriptFile.lastIndexOf('/') + 1);
+
+/**
+ * Turns the values of a script into the Groovy expression that replaces `__GROOVY_PARAMS__`. The values travel as
+ * JSON encoded in Base64, which has no character that a Groovy string treats as special, so no value can change the
+ * script.
+ * @param params - The values, of any JSON type.
+ * @returns A Groovy expression that evaluates to the values, as a map.
+ */
+const encodeParams = (params: GroovyReplacements): string => {
+    const base64 = Cypress.Buffer.from(JSON.stringify(params), 'utf8').toString('base64');
+    return `new groovy.json.JsonSlurper().parseText(new String('${base64}'.decodeBase64(), 'UTF-8'))`;
+};
+
+/**
+ * Turns each value into text, for a script that does not read `__GROOVY_PARAMS__` and has each key replaced as is.
+ * @param replacements - The values, keyed by the placeholder that each one replaces.
+ * @returns The same keys, each with the text of its value.
+ */
+const toText = (replacements: GroovyReplacements): { [key: string]: string } =>
+    Object.fromEntries(Object.entries(replacements).map(([key, value]) => [key, String(value)]));
+
+/**
+ * Applies the replacements to a script, as `runProvisioningScript` does before it sends the script, to show the
+ * script that Jahia receives in the console of the command.
+ * @param content - The text of the script.
+ * @param replacements - The text of each placeholder.
+ * @returns The script with each placeholder replaced.
+ */
+const replaceAll = (content: string, replacements: { [key: string]: string }): string =>
+    Object.keys(replacements).reduce((text, key) => text.replaceAll(key, replacements[key]), content);
+
+/**
+ * Runs a Groovy script of the fixtures on Jahia, through the provisioning API.
+ *
+ * A script that contains `__GROOVY_PARAMS__` gets its values as one object (`def params = __GROOVY_PARAMS__`), which
+ * no character of a value can break. Any other script has each key of `replacements` replaced with the text of its
+ * value.
+ * @param scriptFile - The path of the script in the fixtures folder.
+ * @param replacementsOrNull - The values of the script; `null` or nothing for none.
+ * @param jahiaServerOrNull - The Jahia server that runs the script; the server of the tests by default.
+ * @param options - `failOnError` (default `true`) fails the test when Jahia answers `.failed` for the script.
+ * @returns The result of the script, such as `.installed`, or `.failed` when `failOnError` is `false`.
+ */
+export const executeGroovy = function (
+    scriptFile: string,
+    replacementsOrNull?: GroovyReplacements | null,
+    jahiaServerOrNull?: JahiaServer | null,
+    options?: ExecuteGroovyOptions | null
+): Cypress.Chainable<any> {
     let result: any;
     let duration: number;
     let scriptContent: string;
     const startTime = Date.now();
+    // Callers pass null as well as undefined, as the documentation of executeGroovy does
+    const replacements = replacementsOrNull ?? {};
+    const jahiaServer = jahiaServerOrNull ?? serverDefaults;
+    const failOnError = options?.failOnError ?? true;
 
-    const replacementsLabel = replacements && Object.keys(replacements).length > 0 ?
-        ` — ${JSON.stringify(replacements)}` :
-        '';
+    const replacementsLabel = Object.keys(replacements).length > 0 ? ` — ${JSON.stringify(replacements)}` : '';
 
     const logger = Cypress.log({
         autoEnd: false,
@@ -42,44 +108,49 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
         consoleProps: () => ({
             Script: scriptFile,
             'Script Content': scriptContent ?? '(loading...)',
-            Replacements: replacements ?? {},
+            Replacements: replacements,
             Server: jahiaServer.url,
             Duration: duration === undefined ? 'pending' : `${duration}ms`,
             Result: result
         })
     });
 
-    cy.fixture(scriptFile, 'utf-8').then((content: string) => {
-        let processed = content;
-        if (replacements) {
-            Object.keys(replacements).forEach(k => {
-                processed = processed.replaceAll(k, replacements[k]);
-            });
-        }
+    return cy.fixture(scriptFile, 'utf-8').then((content: string) => {
+        // The token picks the format of the values: a script that reads it gets them as one encoded object, and any
+        // other script keeps its own placeholders, replaced with text as before
+        const fileReplacements = content.includes(GROOVY_PARAMS) ?
+            {[GROOVY_PARAMS]: encodeParams(replacements)} :
+            toText(replacements);
+        scriptContent = replaceAll(content, fileReplacements);
 
-        scriptContent = processed;
-    });
-
-    cy.runProvisioningScript({
-        script: {
-            fileContent: '- executeScript: "' + scriptFile + '"',
-            type: 'application/yaml'
-        },
-        files: [{
-            fileName: scriptFile,
-            replacements,
-            type: 'text/plain',
-            encoding: 'utf-8'
-        }],
-        jahiaServer,
-        options: {log: false}
+        return cy.runProvisioningScript({
+            script: {
+                fileContent: '- executeScript: "' + scriptFile + '"',
+                type: 'application/yaml'
+            },
+            files: [{
+                fileName: scriptFile,
+                fileContent: content,
+                replacements: fileReplacements,
+                type: 'text/plain',
+                encoding: 'utf-8'
+            }],
+            jahiaServer,
+            options: {log: false}
+        });
     }).then(r => {
         result = (r as any)?.[0];
         duration = Date.now() - startTime;
         const hasFailed = typeof result === 'string' && result.includes('.failed');
-        const prefix = hasFailed ? '❌ ' : '✅ ';
-        logger.set('message', `${prefix}${scriptFile}${replacementsLabel}`);
-        logger?.end();
+        logger.set('message', `${hasFailed ? '❌ ' : '✅ '}${scriptFile}${replacementsLabel}`);
+        if (hasFailed && failOnError) {
+            const error = new Error(`${scriptFile} failed on Jahia: jahia.log gives the error before "Script ` +
+                `${fileName(scriptFile)} result: .failed". Pass {failOnError: false} to executeGroovy when the failure is expected.`);
+            logger.error(error);
+            throw error;
+        }
+
+        logger.end();
         return result;
     });
 };

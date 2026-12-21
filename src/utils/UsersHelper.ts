@@ -86,18 +86,15 @@ export const restoreAclInheritance = (path: string): Cypress.Chainable => {
  * @param {string} password Password for the new user. Defaults to "password" when empty.
  * @param {{name: string, value: string}[]} properties Optional user properties to set on creation.
  * @param {string} siteKey Optional site key for site-scoped user creation.
- * @returns {void}
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
-export const createUser = (userName: string, password: string, properties: {name: string, value: string}[] = [], siteKey = ''): void => {
+export const createUser = (userName: string, password: string, properties: {name: string, value: string}[] = [], siteKey = ''): Cypress.Chainable => {
     cy.log(`Creating ${siteKey === '' ? 'server-level ' : ('site-level:' + siteKey)} user with name ${userName}`);
-    const userProperties = properties.map(property => {
-        return 'properties.setProperty("' + property.name + '", "' + property.value + '")';
-    });
-    cy.executeGroovy('groovy/admin/createUser.groovy', {
-        USERNAME: userName,
-        PASSWORD: password ? password : 'password',
-        USER_PROPERTIES: userProperties ? userProperties.join('\n') : '',
-        SITEKEY: siteKey
+    return cy.executeGroovy('groovy/admin/createUser.groovy', {
+        userName,
+        password: password || 'password',
+        siteKey,
+        properties
     });
 };
 
@@ -122,13 +119,11 @@ export const getUserPath = (username: string, siteKey = ''): Cypress.Chainable =
 /**
  * Deletes a Jahia user using the Groovy fixture.
  * @param {string} userName Username of the user to delete.
- * @returns {void}
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
-export const deleteUser = (userName: string): void => {
+export const deleteUser = (userName: string): Cypress.Chainable => {
     cy.log(`Deleting user ${userName}`);
-    cy.executeGroovy('groovy/admin/deleteUser.groovy', {
-        USERNAME: userName
-    });
+    return cy.executeGroovy('groovy/admin/deleteUser.groovy', {userName});
 };
 
 /**
@@ -136,31 +131,22 @@ export const deleteUser = (userName: string): void => {
  * @param {string} groupName Group name to create.
  * @param {boolean} hidden Whether the group should be hidden.
  * @param {string} siteKey Optional site key for site-scoped group creation.
- * @returns {void}
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
-export const createGroup = (groupName: string, hidden?: boolean, siteKey = ''): void => {
+export const createGroup = (groupName: string, hidden?: boolean, siteKey = ''): Cypress.Chainable => {
     cy.log(`Creating ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
-    cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {
-        OPERATION: 'create',
-        GROUPNAME: groupName,
-        HIDDEN: hidden ? 'true' : 'false',
-        SITEKEY: siteKey
-    });
+    return cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {operation: 'create', groupName, hidden: Boolean(hidden), siteKey});
 };
 
 /**
  * Deletes a Jahia users group using the Groovy fixture.
  * @param {string} groupName Group name to delete.
  * @param {string} siteKey Optional site key for site-scoped group deletion.
- * @returns {void}
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
-export const deleteGroup = (groupName: string, siteKey = ''): void => {
+export const deleteGroup = (groupName: string, siteKey = ''): Cypress.Chainable => {
     cy.log(`Deleting ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
-    cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {
-        OPERATION: 'delete',
-        GROUPNAME: groupName,
-        SITEKEY: siteKey
-    });
+    return cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {operation: 'delete', groupName, siteKey});
 };
 
 /**
@@ -168,13 +154,9 @@ export const deleteGroup = (groupName: string, siteKey = ''): void => {
  * @param {string} userName Username to add to the group.
  * @param {string} groupName Group receiving the user.
  * @param {string} siteKey Optional site key for site-scoped group membership.
- * @returns {void}
+ * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
-export const addUserToGroup = (userName: string, groupName: string, siteKey = ''): void => {
+export const addUserToGroup = (userName: string, groupName: string, siteKey = ''): Cypress.Chainable => {
     cy.log(`Add user ${userName} to ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
-    cy.executeGroovy('groovy/admin/addUserToGroup.groovy', {
-        USERNAME: userName,
-        GROUPNAME: groupName,
-        SITEKEY: siteKey
-    });
+    return cy.executeGroovy('groovy/admin/addUserToGroup.groovy', {userName, groupName, siteKey});
 };
