@@ -1,3 +1,5 @@
+import {describeSecret} from '../secrets';
+
 const env = (on:Cypress.PluginEvents, config: Cypress.PluginConfigOptions):Cypress.PluginConfigOptions => {
     if (!process.env.JAHIA_URL && !process.env.SUPER_USER_PASSWORD) {
         console.warn('No environment set, will use default values');
@@ -17,7 +19,7 @@ const env = (on:Cypress.PluginEvents, config: Cypress.PluginConfigOptions):Cypre
 
     console.log('JAHIA_URL =', config.env.JAHIA_URL);
     console.log('JAHIA_PROCESSING_URL =', config.env.JAHIA_PROCESSING_URL);
-    console.log('SUPER_USER_PASSWORD =', config.env.SUPER_USER_PASSWORD);
+    console.log('SUPER_USER_PASSWORD =', describeSecret(config.env.SUPER_USER_PASSWORD));
     console.log('MAILPIT_URL =', config.env.MAILPIT_URL);
 
     return config;
