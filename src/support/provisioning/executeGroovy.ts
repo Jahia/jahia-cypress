@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-namespace */
+import {replacePlaceholders} from './replacePlaceholders';
 
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
@@ -53,9 +54,7 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
 
     cy.fixture(scriptFile, 'utf-8').then((content: string) => {
         // Only for the log: runProvisioningScript applies the real replacements
-        const maskedReplacements = maskSecrets(replacements ?? {});
-        scriptContent = Object.keys(maskedReplacements)
-            .reduce((processed, k) => processed.replaceAll(k, maskedReplacements[k]), content);
+        scriptContent = replacePlaceholders(content, maskSecrets(replacements));
     });
 
     cy.runProvisioningScript({

@@ -1,3 +1,4 @@
+import {replacePlaceholders} from './replacePlaceholders';
 import RequestOptions = Cypress.RequestOptions;
 import {maskSecrets, maskSecretsInText} from '../maskSecrets';
 
@@ -40,13 +41,7 @@ export type JahiaServer = {
 }
 
 function processContent(formFile: FormFile) {
-    let content = formFile.fileContent;
-    if (formFile.replacements) {
-        Object.keys(formFile.replacements).forEach(k => {
-            content = content.replaceAll(k, formFile.replacements[k]);
-        });
-    }
-
+    const content = replacePlaceholders(formFile.fileContent, formFile.replacements);
     // If the file has an encoding, create a Blob with the new Blob constructor. It handle correctly the encoding
     // for the groovy scripts
     // Did not change for all files because jar files can be added as well, which are binary files
@@ -251,7 +246,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
             logger.set('message', `${prefix}${scriptSummary} @ ${jahiaServer.url}`);
         }
 
-        if (failsOnStatusCode && !res.isOkStatusCode) {
+        if (failsOnStatusCode && (res.status < 200 || res.status >= 400)) {
             const body = typeof res.body === 'string' ? res.body : new TextDecoder().decode(res.body);
             throw new Error(`runProvisioningScript failed on ${request.url}: ${res.status} ${res.statusText}\n${maskSecretsInText(body)}`);
         }

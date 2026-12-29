@@ -5,8 +5,8 @@ test can render and assert on. Only the parent is required. The generated values
 [`jfaker`](./jfaker.md) with `safe: true`, so two runs are very unlikely to create the same page,
 and an injection run leaves them plain faker values.
 
-It yields every value it used, the generated ones included, so a test reads the name, the title or
-the text back instead of building them itself.
+It yields every value it used, the generated ones included, and the identifier of the page, so a
+test reads the name, the title or the text back instead of building them itself.
 
 ## Usage
 
@@ -70,6 +70,7 @@ The command yields an `AddMinimalPageResult`:
 
 ```typescript
 {
+    uuid: '0f6a3c1e-5b7d-4e0a-9c55-2f1d8b7e4a90',
     parentPathOrId: '/sites/mySite/home',
     path: '/sites/mySite/home/grim-backbone',
     name: 'grim-backbone',
@@ -97,7 +98,10 @@ is given by path. The default text is at `` `${page.area.path}/text` ``.
 The template and the title are set through `template` and `title`, never through `properties`,
 because the command sends its own `j:templateName` and `jcr:title`.
 
-The result holds the values sent to Jahia, not values read back. `properties` and `children` are the
+`uuid` is the identifier that Jahia gave to the page. It is set for a parent given by path or by
+identifier, so a test can reference the page, such as in the `j:node` of a `jnt:nodeLink`.
+
+The other values are the ones sent to Jahia, not values read back. `properties` and `children` are the
 caller's extra ones: they hold neither the `j:templateName` and `jcr:title` that the command derives
 nor the area.
 
