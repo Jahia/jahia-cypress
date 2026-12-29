@@ -2,8 +2,13 @@ import gql from 'graphql-tag';
 import {apollo} from '../../../src/support/apollo/apollo';
 import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import {isSecretKey, MASK, maskSecrets} from '../../../src/support/maskSecrets';
+import {executeGroovy} from '../../../src/support/provisioning/executeGroovy';
+import {runProvisioningScript} from '../../../src/support/provisioning/runProvisioningScript';
+import {Log} from '../../../src/utils/Logger';
 
 Cypress.Commands.add('apollo', {prevSubject: 'optional'}, apollo);
+Cypress.Commands.add('executeGroovy', executeGroovy);
+Cypress.Commands.add('runProvisioningScript', runProvisioningScript);
 
 // Key names observed in the Cypress tests of Jahia repositories
 const secretKeys = [
@@ -12,16 +17,35 @@ const secretKeys = [
     'token', 'apiToken', 'jahiaApiToken', 'viewerToken', 'toolAccessToken', 'cloudActionsToken',
     'confirmationToken', 'expiredToken', 'disabledToken', 'noViewToken', 'UNKNOWN_TOKEN',
     'secret', 'SECRET_VALUE', 'credentials', 'Authorization', 'authorization', 'gateBasicAuth', 'auth',
-    'apiKey', 'API_KEY', 'x-api-key'
+    'apiKey', 'API_KEY', 'x-api-key',
+    'tokens', 'apiTokens', 'TOKEN_PLACEHOLDER', '$TOKEN$', '{{token}}', 'API.TOKEN', 'cookie', 'Set-Cookie'
 ];
 const visibleKeys = [
     'tokenName', 'TOKEN_NAME', 'TOKEN_LABEL', 'tokenState', 'TOKENID_PLACEHOLDER',
-    'authenticated', 'authentication', 'siteKey', 'username', 'url', 'TOKEN_KEY', 'otpauthUri'
+    'authenticated', 'authentication', 'siteKey', 'username', 'url', 'TOKEN_KEY', 'otpauthUri',
+    'useCookie', 'cookieName', 'PLACEHOLDER'
 ];
 
 const logOf = (log: sinon.SinonSpy, name: string) => log.getCalls()
     .map(call => call.args[0])
     .find(options => options?.name === name);
+
+// Lists the paths of the strings that contain the text, class instances included
+const pathsOf = (value: unknown, text: string, path = '', seen = new Set<unknown>()): string[] => {
+    if (typeof value === 'string') {
+        return value.includes(text) ? [path] : [];
+    }
+
+    if (value === null || typeof value !== 'object' || seen.has(value)) {
+        return [];
+    }
+
+    seen.add(value);
+    return Object.entries(value).flatMap(([key, item]) => pathsOf(item, text, `${path}/${key}`, seen));
+};
+
+const server = () => ({url: Cypress.env('STUB_SERVER_URL'), username: 'root', password: 'server-value'});
+const serverAuth = btoa('root:server-value');
 
 describe('maskSecrets', () => {
     secretKeys.forEach(key => {
@@ -76,6 +100,13 @@ describe('maskSecrets', () => {
         expect(maskSecrets(undefined)).to.equal(undefined);
     });
 
+    it('masks an object that Cypress creates in another window', () => {
+        cy.fixture('maskSecrets.json').then(value => {
+            expect(Object.getPrototypeOf(value)).to.not.equal(Object.prototype);
+            expect(maskSecrets(value)).to.deep.equal({user: 'jdoe', password: MASK});
+        });
+    });
+
     it('copies a cyclic value', () => {
         const value: { password: string, self?: unknown } = {password: 'p'};
         value.self = value;
@@ -100,6 +131,82 @@ describe('Commands that log secrets', () => {
         cy.then(() => apolloClient({token: 's3cret'}, {log: true, setCurrentApolloClient: false}));
         cy.then(() => {
             expect(logOf(log, 'apolloClient').consoleProps().Config).to.deep.equal({token: MASK});
+        });
+    });
+
+    it('apolloClient shows no credentials in any console prop', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        cy.then(() => apolloClient({...server(), url: 'http://jahia.test'}, {log: true, setCurrentApolloClient: false}));
+        cy.then(() => {
+            const props = logOf(log, 'apolloClient').consoleProps();
+            expect(pathsOf(props, serverAuth)).to.deep.equal([]);
+            expect(pathsOf(props, 'server-value')).to.deep.equal([]);
+            expect(props.Yielded).to.contain('http://jahia.test');
+        });
+    });
+
+    [200, 201].forEach(status => {
+        it(`runProvisioningScript shows no credentials when the server answers ${status}`, () => {
+            const log = cy.spy(Cypress, 'log').log(false);
+            cy.runProvisioningScript({
+                script: [{installBundle: 'my-bundle'}],
+                jahiaServer: server(),
+                requestOptions: {headers: {'x-status': `${status}`}}
+            });
+            cy.then(() => {
+                const props = logOf(log, 'runProvisioningScript').consoleProps();
+                expect(props['HTTP Status']).to.contain(`${status}`);
+                expect(props.Response.requestHeaders.authorization).to.equal(MASK);
+                expect(pathsOf(props, serverAuth)).to.deep.equal([]);
+                expect(pathsOf(props, 'session-value')).to.deep.equal([]);
+            });
+        });
+    });
+
+    it('runProvisioningScript shows its script and files with no replaced secret', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        const replacements = {USERNAME: 'jdoe', PASSWORD: 'replaced-value'};
+        cy.runProvisioningScript({
+            script: {fileContent: '- createUser: "USERNAME/PASSWORD"', type: 'application/yaml', replacements},
+            files: [{fileName: 'maskSecrets.groovy', type: 'text/plain', encoding: 'utf-8', replacements}],
+            jahiaServer: server()
+        });
+        cy.then(() => {
+            const options = logOf(log, 'runProvisioningScript');
+            expect(options.message).to.not.contain('replaced-value');
+            const props = options.consoleProps();
+            expect(props.Script.replacements).to.deep.equal({USERNAME: 'jdoe', PASSWORD: MASK});
+            expect(pathsOf(props, 'replaced-value')).to.deep.equal([]);
+        });
+    });
+
+    it('runProvisioningScript sends the real replacements', () => {
+        const append = cy.spy(FormData.prototype, 'append').log(false);
+        cy.runProvisioningScript({
+            script: {fileContent: '- createUser: "PASSWORD"', type: 'application/yaml', encoding: 'utf-8', replacements: {PASSWORD: 'replaced-value'}},
+            jahiaServer: server()
+        });
+        cy.then(() => (append.firstCall.args[1] as unknown as Blob).text()).should('equal', '- createUser: "replaced-value"');
+    });
+
+    it('executeGroovy shows no replaced secret in its label and its console props', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        cy.executeGroovy('maskSecrets.groovy', {USERNAME: 'jdoe', PASSWORD: 'replaced-value'}, server());
+        cy.then(() => {
+            const options = logOf(log, 'executeGroovy');
+            const props = options.consoleProps();
+            expect(options.message).to.not.contain('replaced-value');
+            expect(props['Script Content'].trim()).to.equal(`createUser("jdoe", "${MASK}")`);
+            expect(pathsOf(props, 'replaced-value')).to.deep.equal([]);
+        });
+    });
+
+    it('Log.json masks the secrets of its object', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        Log.json(Log.LEVEL.INFO, {user: 'jdoe', password: 'json-value'} as unknown as string);
+        cy.then(() => {
+            const {message} = logOf(log, 'ptf-info');
+            expect(message).to.contain('jdoe').and.contain(MASK).and.not.contain('json-value');
         });
     });
 

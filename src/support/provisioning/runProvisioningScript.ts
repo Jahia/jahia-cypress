@@ -47,7 +47,6 @@ function processContent(formFile: FormFile) {
         });
     }
 
-    formFile.fileContent = content;
     // If the file has an encoding, create a Blob with the new Blob constructor. It handle correctly the encoding
     // for the groovy scripts
     // Did not change for all files because jar files can be added as well, which are binary files
@@ -196,7 +195,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
                     Server: jahiaServer.url,
                     'HTTP Status': response ? `${response.status} ${response.statusText}` : 'pending',
                     Duration: response ? `${response.duration}ms` : 'pending',
-                    Result: result,
+                    Result: maskSecrets(result),
                     Response: maskSecrets(response)
                 };
             }

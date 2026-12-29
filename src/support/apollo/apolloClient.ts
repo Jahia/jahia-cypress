@@ -65,7 +65,8 @@ export const apolloClient = function (config: HostConfig = {}, options: ApolloCl
             consoleProps: () => {
                 return {
                     Config: maskSecrets(config),
-                    Yielded: client
+                    // The client itself holds the authorization header
+                    Yielded: `ApolloClient @ ${config.url || Cypress.config().baseUrl}`
                 };
             }
         });

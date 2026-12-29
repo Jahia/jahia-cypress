@@ -93,6 +93,8 @@ describe('API Tests', () => {
 });
 ```
 
+`Log.json` shows `***` in place of the value of each key that names a secret, such as `password`, `apiToken` or `authorization`, at any depth. A string is logged as it is, even when it contains JSON.
+
 ### Test Step Organization
 
 The test step action creates foldable, hierarchical log groups to organize complex test scenarios:

@@ -52,14 +52,10 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
     });
 
     cy.fixture(scriptFile, 'utf-8').then((content: string) => {
-        let processed = content;
-        if (replacements) {
-            Object.keys(replacements).forEach(k => {
-                processed = processed.replaceAll(k, replacements[k]);
-            });
-        }
-
-        scriptContent = processed;
+        // Only for the log: runProvisioningScript applies the real replacements
+        const maskedReplacements = maskSecrets(replacements ?? {});
+        scriptContent = Object.keys(maskedReplacements)
+            .reduce((processed, k) => processed.replaceAll(k, maskedReplacements[k]), content);
     });
 
     cy.runProvisioningScript({
