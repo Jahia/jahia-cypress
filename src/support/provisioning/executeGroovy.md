@@ -81,9 +81,14 @@ name, a password or the data of `jfaker`.
 
 - `executeGroovy` fails the test when a script fails. Pass `{failOnError: false}` where a test expects a failure, or
   polls a script with `cy.waitUntil` until it succeeds.
+- `createSite` fails the test when an earlier run left the site in the default workspace only: Jahia answers
+  `site already exists`. Call `deleteSite` first, which removes such a site.
 - The scripts of `groovy/admin/` read `__GROOVY_PARAMS__`, and the helpers that run them pass their values as an
   object: `createUser`, `deleteUser`, `createGroup`, `deleteGroup`, `addUserToGroup`, `createSite`, `editSite` and
   `deleteSite`. A project that calls one of these scripts with `executeGroovy` calls the helper instead.
+  The user and group helpers always run on the default server. To run one of their scripts on another server, keep
+  `executeGroovy` and pass the new names of the values, such as
+  `cy.executeGroovy('groovy/admin/createUser.groovy', {userName, password}, jahiaServer)`.
 - A copy of one of these scripts in the fixtures of a project, at the same path, replaces the script of the library,
   and no longer gets its values: `createUser`, `createSite` and `addUserToGroup` then fail, and the other helpers do
   nothing. Delete the copies, or make them read `__GROOVY_PARAMS__`.
