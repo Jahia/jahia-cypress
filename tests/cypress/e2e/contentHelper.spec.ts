@@ -352,8 +352,15 @@ describe('ContentHelper addMinimalPage', () => {
         });
     });
 
+    it('yields the uuid that Jahia gave to the page', () => {
+        return addMinimalPage(page).then(added => {
+            expect(added.uuid).to.equal('page-uuid');
+        });
+    });
+
     it('yields no path when the parent is an identifier', () => {
         return addMinimalPage({...page, parentPathOrId: 'a1b2c3d4-0000-4000-8000-000000000000'}).then(added => {
+            expect(added.uuid).to.equal('page-uuid');
             expect(added.path).to.be.undefined;
             expect(added.area.path).to.be.undefined;
         });

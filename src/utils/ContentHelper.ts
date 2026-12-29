@@ -71,6 +71,8 @@ export type AddMinimalPageOptions = Pick<AddPageOptions, 'parentPathOrId'> & Par
 };
 
 export type AddMinimalPageResult = {
+    /** Identifier that Jahia gave to the page. */
+    uuid: string;
     parentPathOrId: string;
     /** Undefined when the parent is given by its identifier. */
     path?: string;
@@ -141,7 +143,8 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
     }, apolloOptions).then(result => {
         // A failed mutation resolves here instead of failing: as an Error, as `errors`, or with errorPolicy 'ignore' as missing data
         const errors = result instanceof Error ? [result] : (result?.errors ?? []);
-        const batch = result?.data?.jcr?.addNode?.addChildrenBatch;
+        const page = result?.data?.jcr?.addNode;
+        const batch = page?.addChildrenBatch;
         if (errors.length > 0 || !batch || batch.length < children.length + 1 || batch.some(node => !node)) {
             const cause = errors.length > 0 ? errors.map(error => error.message).join('; ') : 'the mutation yielded no page or no area';
             throw new Error(`addMinimalPage: adding the page ${name} under ${parentPathOrId} failed: ${cause}`);
@@ -149,6 +152,7 @@ export const addMinimalPage = (options: AddMinimalPageOptions, apolloOptions: Ap
 
         const path = parentPathOrId.startsWith('/') ? `${parentPathOrId}/${name}` : undefined;
         return {
+            uuid: page.uuid,
             parentPathOrId: parentPathOrId,
             path: path,
             name: name,
