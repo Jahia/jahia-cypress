@@ -48,11 +48,20 @@ const encodeParams = (params: GroovyReplacements): string => {
 
 /**
  * Turns each value into text, for a script that does not read `__GROOVY_PARAMS__` and has each key replaced as is.
+ * @param scriptFile - The path of the script, for the error.
  * @param replacements - The values, keyed by the placeholder that each one replaces.
  * @returns The same keys, each with the text of its value.
+ * @throws When a value is an object, whose text would be `[object Object]`.
  */
-const toText = (replacements: GroovyReplacements): { [key: string]: string } =>
-    Object.fromEntries(Object.entries(replacements).map(([key, value]) => [key, String(value)]));
+const toText = (scriptFile: string, replacements: GroovyReplacements): { [key: string]: string } =>
+    Object.fromEntries(Object.entries(replacements).map(([key, value]) => {
+        const text = String(value);
+        if (typeof value === 'object' && text.includes('[object ')) {
+            throw new Error(`${scriptFile} takes its values as text, and ${key} is an object. Read the values of the script with ${GROOVY_PARAMS} to pass an object.`);
+        }
+
+        return [key, text];
+    }));
 
 /**
  * Applies the replacements to a script, as `runProvisioningScript` does before it sends the script, to show the
@@ -113,7 +122,7 @@ export const executeGroovy = function (
         // other script keeps its own placeholders, replaced with text as before
         const fileReplacements = content.includes(GROOVY_PARAMS) ?
             {[GROOVY_PARAMS]: encodeParams(replacements)} :
-            toText(replacements);
+            toText(scriptFile, replacements);
         scriptContent = replaceAll(content, fileReplacements);
 
         return cy.runProvisioningScript({

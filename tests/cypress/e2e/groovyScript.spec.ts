@@ -91,6 +91,20 @@ describe('Groovy scripts of executeGroovy', () => {
                 expect(sentScript(calls[0])).to.equal('log.info("John is 42")');
             });
         });
+
+        it('keeps the text of a list, a boolean and null', () => {
+            projectFixtures['groovy/legacy.groovy'] = 'LIST FLAG NOTHING';
+            executeGroovy('groovy/legacy.groovy', {LIST: ['a', 'b'], FLAG: true, NOTHING: null}).then(() => {
+                expect(sentScript(calls[0])).to.equal('a,b true null');
+            });
+        });
+
+        [{name: 'an object', value: {a: 1}}, {name: 'a Set', value: new Set(['a'])}, {name: 'a list of objects', value: [{a: 1}]}].forEach(({name, value}) => {
+            it(`fails the test and names the key when a value is ${name}`, done => {
+                projectFixtures['groovy/legacy.groovy'] = 'log.info("CONFIG")';
+                expectFailure(() => executeGroovy('groovy/legacy.groovy', {CONFIG: value}), 'groovy/legacy.groovy takes its values as text, and CONFIG is an object', done);
+            });
+        });
     });
 
     describe('failOnError', () => {

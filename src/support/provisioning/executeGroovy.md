@@ -23,7 +23,7 @@ The name of the script file, in fixtures folder
 
 The values of the script. A script that reads `__GROOVY_PARAMS__` receives them as one object, of any JSON type, and
 no character of a value can break the script: see [Passing values safely](#passing-values-safely). Any other script has
-each key replaced with the text of its value.
+each key replaced with the text of its value, and fails the test when a value is an object.
 
 #### &gt; jahiaServer (`JahiaServer`)
 
