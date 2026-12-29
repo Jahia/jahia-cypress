@@ -122,4 +122,6 @@ When clicking on `runProvisioningScript` within the command log, the console out
 - **Response**: The response from the REST call.
 - **Result**: The JSON result yielded.
 
+When Jahia answers with a failed status, the error gives the status and the answer, and no request header. A call with `retryOnStatusCodeFailure` keeps the error of Cypress, which lists the headers.
+
 The value of each key that names a secret, such as `password` or `token`, shows as `***`. Jahia receives the real values. A YAML value that spans several lines is not masked.

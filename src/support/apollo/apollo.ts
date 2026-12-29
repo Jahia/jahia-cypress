@@ -55,6 +55,20 @@ function getOperationLabel(doc: DocumentNode, opType: 'Query' | 'Mutation'): str
     return `[${opType}]`;
 }
 
+// An error is a class instance, which maskSecrets returns as it is
+function maskResult(result: any): unknown {
+    if (!(result instanceof Error)) {
+        return maskSecrets(result);
+    }
+
+    const {message, graphQLErrors, networkError} = result as any;
+    return maskSecrets({
+        message,
+        graphQLErrors,
+        networkError: networkError && {message: networkError.message, result: networkError.result}
+    });
+}
+
 function getQueryBody(doc: DocumentNode): string {
     return doc?.loc?.source?.body ?? print(doc);
 }
@@ -117,7 +131,7 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
                             'success',
                         Data: maskSecrets((result as any)?.data ?? null),
                         Errors: maskSecrets(errors),
-                        Yielded: maskSecrets(result)
+                        Yielded: maskResult(result)
                     };
                 }
             });

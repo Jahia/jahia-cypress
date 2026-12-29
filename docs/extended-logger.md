@@ -314,7 +314,7 @@ describe('Feature Tests', () => {
 |--------|------------|-------------|-------------|
 | `info(message)` | `string` | `Cypress.Chainable` | Logs INFO level message |
 | `debug(message)` | `string` | `Cypress.Chainable` | Logs DEBUG level message |
-| `json(level, object)` | `LEVEL`, `string` | `Cypress.Chainable` | Logs formatted JSON object |
+| `json(level, object)` | `LEVEL`, `unknown` | `Cypress.Chainable` | Logs formatted JSON object |
 | `setVerbosity(level)` | `LEVEL` | `void` | Sets minimum visible log level |
 
 ### Test Step Methods

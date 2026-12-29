@@ -1,16 +1,16 @@
-const SECRET_PARTS = ['password', 'passwd', 'secret', 'credential', 'authorization', 'apikey'];
-const SECRET_SUFFIXES = ['token', 'tokens', 'pass', 'pwd', 'auth'];
+const SECRET_PARTS = ['password', 'passwd', 'secret', 'credential', 'authorization', 'apikey', 'passphrase', 'privatekey', 'accesskey'];
+const SECRET_SUFFIXES = ['token', 'tokens', 'pass', 'pwd', 'auth', 'jwt'];
 const SECRET_NAMES = ['cookie', 'setcookie'];
 
 export const MASK = '***';
 
 /**
- * Tells whether a key names a secret, ignoring case, punctuation and a final `placeholder`
+ * Tells whether a key names a secret, ignoring case, punctuation and a final `placeholder`, `value` or number
  * @param {string} key - the key to check, such as `userPassword` or `API_TOKEN`
  * @returns {boolean} true when the value of the key must not be shown
  */
 export const isSecretKey = (key: string): boolean => {
-    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/placeholder$/, '');
+    const normalized = key.toLowerCase().replace(/[^a-z0-9]/g, '').replace(/(?:placeholder|value|\d)+$/, '');
     return SECRET_NAMES.includes(normalized) ||
         SECRET_PARTS.some(part => normalized.includes(part)) ||
         SECRET_SUFFIXES.some(suffix => normalized.endsWith(suffix));
@@ -73,9 +73,18 @@ export const maskSecrets = <T>(value: T): T => mask(value, new WeakMap()) as T;
  * @returns {string} the masked text
  */
 export const maskSecretsInText = (text: string): string => {
+    try {
+        const parsed = JSON.parse(text);
+        if (parsed !== null && typeof parsed === 'object') {
+            return JSON.stringify(maskSecrets(parsed), null, 2);
+        }
+    } catch {
+        // Not JSON: mask it as YAML
+    }
+
     const keyPattern = /(?<![\w.-])([\w.-]+)['"]?[ \t]*:[ \t]*/g;
     // A quoted value, or the rest of the line
-    const valuePattern = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'|[^\s{['"][^\r\n]*)/;
+    const valuePattern = /^(?:"(?:[^"\\]|\\.)*"|'(?:[^']|'')*'|[^\s'"][^\r\n]*)/;
     let masked = '';
     let end = 0;
     for (let match = keyPattern.exec(text); match; match = keyPattern.exec(text)) {

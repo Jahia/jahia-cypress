@@ -210,6 +210,10 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
         });
     }
 
+    // Cypress lists the request headers, authorization included, in the error of a failed request. It refuses
+    // to retry on a failed status with failOnStatusCode: false, so such a call keeps the error of Cypress.
+    const failsOnStatusCode = (requestOptions.failOnStatusCode ?? true) && !requestOptions.retryOnStatusCodeFailure;
+
     const request: Partial<RequestOptions> = {
         url: `${jahiaServer.url}/modules/api/provisioning`,
         method: 'POST',
@@ -220,7 +224,8 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
         },
         body: formData,
         log: false,
-        ...requestOptions
+        ...requestOptions,
+        ...(failsOnStatusCode ? {failOnStatusCode: false} : {})
     };
 
     cy.request(request).then(res => {
@@ -244,6 +249,11 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
                 (Array.isArray(result) && result.some((r: any) => typeof r === 'string' && r.includes('.failed'))); // eslint-disable-line @typescript-eslint/no-explicit-any
             const prefix = hasFailed ? '❌ ' : '✅ ';
             logger.set('message', `${prefix}${scriptSummary} @ ${jahiaServer.url}`);
+        }
+
+        if (failsOnStatusCode && !res.isOkStatusCode) {
+            const body = typeof res.body === 'string' ? res.body : new TextDecoder().decode(res.body);
+            throw new Error(`runProvisioningScript failed on ${request.url}: ${res.status} ${res.statusText}\n${maskSecretsInText(body)}`);
         }
 
         return result;
