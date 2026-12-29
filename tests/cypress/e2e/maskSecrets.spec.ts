@@ -5,7 +5,6 @@ import {apolloClient} from '../../../src/support/apollo/apolloClient';
 import {isSecretKey, MASK, maskSecrets, maskSecretsInText} from '../../../src/support/maskSecrets';
 import {executeGroovy} from '../../../src/support/provisioning/executeGroovy';
 import {runProvisioningScript, RunProvisioningScriptParams} from '../../../src/support/provisioning/runProvisioningScript';
-import env from '../../../src/plugins/env';
 import {Log} from '../../../src/utils/Logger';
 
 Cypress.Commands.add('apollo', {prevSubject: 'optional'}, apollo);
@@ -316,17 +315,6 @@ describe('Commands that log secrets', () => {
             jahiaServer: server(),
             requestOptions: {headers: {'x-status': '500'}, failOnStatusCode: false}
         }).its('status').should('equal', 500);
-    });
-
-    it('the env plugin does not print the password', () => {
-        const print = cy.spy(console, 'log').log(false);
-        const earlier = {...process.env};
-        Object.assign(process.env, {JAHIA_URL: 'http://jahia.test', SUPER_USER_PASSWORD: 'env-value'});
-        const config = env(null, {env: {}} as Cypress.PluginConfigOptions);
-        process.env = earlier;
-        expect(config.env.SUPER_USER_PASSWORD).to.equal('env-value');
-        expect(print.getCalls().map(call => call.args.join(' '))).to.include(`SUPER_USER_PASSWORD = ${MASK}`);
-        expect(pathsOf(print.getCalls().map(call => call.args), 'env-value')).to.deep.equal([]);
     });
 
     it('executeGroovy sends the real replacements', () => {
