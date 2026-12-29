@@ -1,3 +1,4 @@
+import {replacePlaceholders} from './replacePlaceholders';
 import RequestOptions = Cypress.RequestOptions;
 
 // Load type definitions that come with Cypress module
@@ -39,13 +40,7 @@ export type JahiaServer = {
 }
 
 function processContent(formFile: FormFile) {
-    let content = formFile.fileContent;
-    if (formFile.replacements) {
-        Object.keys(formFile.replacements).forEach(k => {
-            content = content.split(k).join(String(formFile.replacements[k]));
-        });
-    }
-
+    const content = replacePlaceholders(formFile.fileContent, formFile.replacements);
     formFile.fileContent = content;
     // If the file has an encoding, create a Blob with the new Blob constructor. It handle correctly the encoding
     // for the groovy scripts
