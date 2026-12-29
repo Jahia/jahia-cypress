@@ -3,4 +3,8 @@
 "@jahia/cypress": major
 ---
 
-Fixed `createUser` and the other user, group and site functions for names and passwords that contain a quote or a `$`. A Groovy script that fails now fails the test: pass `{failOnError: false}` to `executeGroovy` where a test expects the failure. A project that runs the scripts of `groovy/admin/` itself, or keeps a copy of them in its fixtures, calls the matching function instead and deletes its copies, as "Upgrading to 9.0.0" in the `executeGroovy` documentation explains.
+Changed `executeGroovy` to fail the test when a Groovy script fails. Pass `{failOnError: false}` where a test expects the failure.
+
+Fixed the site functions for values that contain a quote or a `$`.
+
+A project that runs the user, group or site scripts of `groovy/admin/` itself, or keeps a copy of them in its fixtures, must call the matching function instead and delete its copies. "Upgrading to 9.0.0" in the `executeGroovy` documentation gives the steps.
