@@ -1,5 +1,17 @@
 # @jahia/cypress Changelog
 
+## 8.12.0
+
+### New Features
+
+* Added the `uuid` of the page to the result of `addMinimalPage`.
+
+### Bug Fixes
+
+* Fixed `createUser` silently creating no user when a name or a password contains a quote, a `$` or a `\`.
+
+  The other user and group functions accept these characters too, so tests must no longer escape them. `createUser` now fails the test when its script fails or gives no result.
+
 ## 8.11.0
 
 ### New Features
