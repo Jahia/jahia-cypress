@@ -1,7 +1,7 @@
 import {executeGroovy, GROOVY_PARAMS} from '../../../src/support/provisioning/executeGroovy';
 import {RunProvisioningScriptParams} from '../../../src/support/provisioning/runProvisioningScript';
-import {addUserToGroup, createGroup, createUser, deleteUser} from '../../../src/utils/UsersHelper';
-import {createSite} from '../../../src/utils/SiteHelper';
+import {addUserToGroup, createGroup, createUser, deleteGroup, deleteUser} from '../../../src/utils/UsersHelper';
+import {createSite, deleteSite, editSite} from '../../../src/utils/SiteHelper';
 
 // Characters that a Groovy string, a replacement or a log treats as special
 const nasty = 'p"a\'s$s ${System.exit(1)} \\ __GROOVY_PARAMS__ SITEKEY\né日本';
@@ -103,12 +103,56 @@ describe('Groovy scripts of executeGroovy', () => {
             expectFailure(() => executeGroovy('groovy/legacy.groovy'), 'groovy/legacy.groovy failed on Jahia', done);
         });
 
+        it('fails the test when Jahia gives no result', done => {
+            answer = undefined;
+            expectFailure(() => executeGroovy('groovy/legacy.groovy'), 'Jahia gave no result for groovy/legacy.groovy', done);
+        });
+
+        it('names the script in the error with its full path, as jahia.log does', done => {
+            expectFailure(() => executeGroovy('groovy/legacy.groovy'), '"Script groovy/legacy.groovy result: .failed"', done);
+        });
+
+        it('passes when the result of the script only contains .failed', () => {
+            answer = 'import.failed=0';
+            executeGroovy('groovy/legacy.groovy').should('equal', 'import.failed=0');
+        });
+
         it('yields .failed when the caller expects the failure', () => {
             executeGroovy('groovy/legacy.groovy', null, null, {failOnError: false}).should('equal', '.failed');
         });
     });
 
+    describe('the target server', () => {
+        const node = {url: 'http://processing:8080', username: 'admin', password: 'node-password'};
+
+        beforeEach(() => {
+            projectFixtures['groovy/legacy.groovy'] = 'log.info("server")';
+        });
+
+        it('is the server of the tests by default', () => {
+            executeGroovy('groovy/legacy.groovy', null, null).then(() => {
+                expect(calls[0].jahiaServer.url).to.equal(Cypress.config().baseUrl);
+                expect(calls[0].jahiaServer.username).to.equal('root');
+            });
+        });
+
+        it('is the server of the call, for executeGroovy and the site helpers', () => {
+            executeGroovy('groovy/legacy.groovy', null, node);
+            createSite('site1', undefined, node);
+            editSite('site1', undefined, node);
+            deleteSite('site1', node).then(() => {
+                expect(calls.map(call => call.jahiaServer)).to.deep.equal([node, node, node, node]);
+            });
+        });
+    });
+
     describe('the helpers of the library', () => {
+        afterEach(() => {
+            calls.forEach(call => Object.keys(decodedParams(call)).forEach(key => {
+                expect(call.files[0].fileContent, `${call.files[0].fileName} reads ${key}`).to.match(new RegExp(`params\\.${key}\\b`));
+            }));
+        });
+
         it('createUser passes every value as it is, properties included', () => {
             const properties = [{name: 'j:firstName', value: nasty}];
             createUser('user"$1', nasty, properties, 'site\'1').then(() => {
@@ -123,12 +167,23 @@ describe('Groovy scripts of executeGroovy', () => {
             });
         });
 
-        it('createGroup and addUserToGroup pass booleans and names as they are', () => {
+        it('the user and group helpers pass booleans and names as they are, each to its script', () => {
             createGroup('group"$', true, 'site1');
+            createGroup('group2');
+            deleteGroup('group"$', 'site1');
             addUserToGroup('user"1', 'group"$');
             deleteUser('user"1').then(() => {
+                expect(calls.map(call => call.files[0].fileName)).to.deep.equal([
+                    'groovy/admin/userGroupHelper.groovy',
+                    'groovy/admin/userGroupHelper.groovy',
+                    'groovy/admin/userGroupHelper.groovy',
+                    'groovy/admin/addUserToGroup.groovy',
+                    'groovy/admin/deleteUser.groovy'
+                ]);
                 expect(calls.map(decodedParams)).to.deep.equal([
                     {operation: 'create', groupName: 'group"$', hidden: true, siteKey: 'site1'},
+                    {operation: 'create', groupName: 'group2', hidden: false, siteKey: ''},
+                    {operation: 'delete', groupName: 'group"$', siteKey: 'site1'},
                     {userName: 'user"1', groupName: 'group"$', siteKey: ''},
                     {userName: 'user"1'}
                 ]);
@@ -139,6 +194,26 @@ describe('Groovy scripts of executeGroovy', () => {
             createSite('site"1', {templateSet: 'tpl', serverName: 'host$', locale: 'en', languages: 'en, fr ,de'}).then(() => {
                 expect(decodedParams(calls[0])).to.deep.equal(
                     {siteKey: 'site"1', templateSet: 'tpl', serverName: 'host$', locale: 'en', languages: ['en', 'fr', 'de']});
+            });
+        });
+
+        it('the site helpers pass their defaults and names, each to its script', () => {
+            createSite('site1');
+            editSite('site"$', {serverName: 'host"$'});
+            editSite('site1');
+            deleteSite('site"$').then(() => {
+                expect(calls.map(call => call.files[0].fileName)).to.deep.equal([
+                    'groovy/admin/createSite.groovy',
+                    'groovy/admin/editSite.groovy',
+                    'groovy/admin/editSite.groovy',
+                    'groovy/admin/deleteSite.groovy'
+                ]);
+                expect(calls.map(decodedParams)).to.deep.equal([
+                    {siteKey: 'site1', templateSet: 'dx-base-demo-templates', serverName: 'localhost', locale: 'en', languages: ['en']},
+                    {siteKey: 'site"$', serverName: 'host"$'},
+                    {siteKey: 'site1', serverName: 'localhost'},
+                    {siteKey: 'site"$'}
+                ]);
             });
         });
 

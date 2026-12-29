@@ -1,7 +1,8 @@
 import {JahiaServer} from '../support';
 
 /**
- * Creates a site using the Groovy fixture. Does nothing when a site with this key exists.
+ * Creates a site using the Groovy fixture. Does nothing when a site with this key exists. The test fails when an
+ * earlier run left the site in the default workspace only: call `deleteSite` first, which removes it.
  * @param {string} siteKey Key of the site to create.
  * @param {object} config Template set, server name and default locale of the site, and its languages as a
  * comma-separated list. The languages default to the locale.

@@ -10,6 +10,9 @@ def params = __GROOVY_PARAMS__
 if (!(params.operation in ['create', 'delete']) || !params.groupName) {
     throw new IllegalArgumentException("userGroupHelper.groovy needs operation (create or delete) and groupName, and got ${params}")
 }
+if (params.hidden != null && !(params.hidden instanceof Boolean)) {
+    throw new IllegalArgumentException("userGroupHelper.groovy needs hidden as a boolean, and got ${params.hidden}")
+}
 
 JahiaGroupManagerService groupManagerService = JahiaGroupManagerService.getInstance();
 

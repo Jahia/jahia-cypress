@@ -47,6 +47,7 @@ describe('jahiaLog marker switch', () => {
             expect(calls).to.have.length(1);
             expect(calls[0][0]).to.equal('groovy/logger.groovy');
             expect(calls[0][1]).to.deep.equal({MESSAGE: 'unset'});
+            expect(calls[0][3]).to.deep.equal({failOnError: false});
         });
     });
 

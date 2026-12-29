@@ -8,8 +8,11 @@ import org.jahia.services.usermanager.JahiaUserManagerService
 
 // @jahia/cypress replaces the token with the values of the call: siteKey, serverName, templateSet, locale, languages
 def params = __GROOVY_PARAMS__
-if (!params.siteKey || !params.templateSet || !params.locale) {
-    throw new IllegalArgumentException("createSite.groovy needs siteKey, templateSet and locale, and got ${params.keySet()}")
+if (!params.siteKey || !params.serverName || !params.templateSet || !params.locale) {
+    throw new IllegalArgumentException("createSite.groovy needs siteKey, serverName, templateSet and locale, and got ${params.keySet()}")
+}
+if (params.languages != null && !(params.languages instanceof List)) {
+    throw new IllegalArgumentException("createSite.groovy needs languages as a list, and got ${params.languages}")
 }
 
 String siteKey = params.siteKey

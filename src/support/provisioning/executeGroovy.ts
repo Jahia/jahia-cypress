@@ -12,7 +12,7 @@ import {JahiaServer} from './runProvisioningScript';
 export type GroovyReplacements = { [key: string]: unknown };
 
 export type ExecuteGroovyOptions = {
-    /** Fails the test when Jahia answers `.failed` for the script. Defaults to `true`. */
+    /** Fails the test when Jahia answers `.failed`, or no result, for the script. Defaults to `true`. */
     failOnError?: boolean;
 };
 
@@ -33,13 +33,6 @@ const serverDefaults: JahiaServer = {
     username: 'root',
     password: Cypress.env('SUPER_USER_PASSWORD')
 };
-
-/**
- * Gives the name of a script file without its folders, as jahia.log names the script.
- * @param scriptFile - The path of the script in the fixtures, such as `groovy/admin/createUser.groovy`.
- * @returns The file name, such as `createUser.groovy`.
- */
-const fileName = (scriptFile: string): string => scriptFile.substring(scriptFile.lastIndexOf('/') + 1);
 
 /**
  * Turns the values of a script into the Groovy expression that replaces `__GROOVY_PARAMS__`. The values travel as
@@ -80,7 +73,7 @@ const replaceAll = (content: string, replacements: { [key: string]: string }): s
  * @param scriptFile - The path of the script in the fixtures folder.
  * @param replacementsOrNull - The values of the script; `null` or nothing for none.
  * @param jahiaServerOrNull - The Jahia server that runs the script; the server of the tests by default.
- * @param options - `failOnError` (default `true`) fails the test when Jahia answers `.failed` for the script.
+ * @param options - `failOnError` (default `true`) fails the test when Jahia answers `.failed`, or no result.
  * @returns The result of the script, such as `.installed`, or `.failed` when `failOnError` is `false`.
  */
 export const executeGroovy = function (
@@ -141,11 +134,14 @@ export const executeGroovy = function (
     }).then(r => {
         result = (r as any)?.[0];
         duration = Date.now() - startTime;
-        const hasFailed = typeof result === 'string' && result.includes('.failed');
+        const hasNoResult = typeof result !== 'string';
+        const hasFailed = hasNoResult || result === '.failed';
         logger.set('message', `${hasFailed ? '❌ ' : '✅ '}${scriptFile}${replacementsLabel}`);
         if (hasFailed && failOnError) {
-            const error = new Error(`${scriptFile} failed on Jahia: jahia.log gives the error before "Script ` +
-                `${fileName(scriptFile)} result: .failed". Pass {failOnError: false} to executeGroovy when the failure is expected.`);
+            const reason = hasNoResult ?
+                `Jahia gave no result for ${scriptFile}: see jahia.log.` :
+                `${scriptFile} failed on Jahia: jahia.log gives the error before "Script ${scriptFile} result: .failed".`;
+            const error = new Error(`${reason} Pass {failOnError: false} to executeGroovy when the failure is expected.`);
             logger.error(error);
             throw error;
         }

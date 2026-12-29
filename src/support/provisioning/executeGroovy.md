@@ -35,12 +35,14 @@ A Jahia server can be specified if there is a need to use something other than d
 
 #### &gt; options (`ExecuteGroovyOptions`)
 
-- failOnError: (`boolean`, default `true`) : Fails the test when Jahia answers `.failed` for the script. Pass `false`
-  when the test expects the script to fail, or polls the script until it succeeds.
+- failOnError: (`boolean`, default `true`) : Fails the test when Jahia answers `.failed`, or no result, for the script.
+  Pass `false` when the test expects the script to fail, or polls the script until it succeeds.
 
 ### Yields
 
 The groovy script result (set with `setResult()` within groovy code)
+
+Call `setResult()` last: Jahia answers the value that it set even when the script then throws, so the test does not fail.
 
 ## Examples
 
@@ -81,17 +83,20 @@ name, a password or the data of `jfaker`.
 
 - `executeGroovy` fails the test when a script fails. Pass `{failOnError: false}` where a test expects a failure, or
   polls a script with `cy.waitUntil` until it succeeds.
-- `createSite` fails the test when an earlier run left the site in the default workspace only: Jahia answers
-  `site already exists`. Call `deleteSite` first, which removes such a site.
-- The scripts of `groovy/admin/` read `__GROOVY_PARAMS__`, and the helpers that run them pass their values as an
-  object: `createUser`, `deleteUser`, `createGroup`, `deleteGroup`, `addUserToGroup`, `createSite`, `editSite` and
-  `deleteSite`. A project that calls one of these scripts with `executeGroovy` calls the helper instead.
+- `createSite` fails the test when an earlier run left the site in the default workspace only, and `jahia.log`
+  shows `site already exists`. Call `deleteSite` first, which removes such a site.
+- `createSite` fails the test when the call gives no `serverName`.
+- `abortAllWorkflows` and `validateAllWorkflows` fail the test when their script fails. Their scripts do not change.
+- The user, group and site scripts of `groovy/admin/` read `__GROOVY_PARAMS__`, and the helpers that run them pass
+  their values as an object: `createUser`, `deleteUser`, `createGroup`, `deleteGroup`, `addUserToGroup`, `createSite`,
+  `editSite` and `deleteSite`. A project that calls one of these scripts with `executeGroovy` calls the helper instead.
   The user and group helpers always run on the default server. To run one of their scripts on another server, keep
   `executeGroovy` and pass the new names of the values, such as
-  `cy.executeGroovy('groovy/admin/createUser.groovy', {userName, password}, jahiaServer)`.
+  `cy.executeGroovy('groovy/admin/createUser.groovy', {userName, password}, jahiaServer)`. Pass `hidden` as a boolean
+  and `languages` as a list: the scripts refuse a text.
 - A copy of one of these scripts in the fixtures of a project, at the same path, replaces the script of the library,
-  and no longer gets its values: `createUser`, `createSite` and `addUserToGroup` then fail, and the other helpers do
-  nothing. Delete the copies, or make them read `__GROOVY_PARAMS__`.
+  and no longer gets its values: `deleteUser`, `editSite` and `deleteSite` then do nothing, and the other helpers fail.
+  Delete the copies, or make them read `__GROOVY_PARAMS__`.
 - These helpers yield the result of their script, and fail the test when the script fails.
 
 ## Rules
