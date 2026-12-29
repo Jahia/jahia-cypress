@@ -1,9 +1,10 @@
+import {ApolloClient} from '@apollo/client/core';
 import gql from 'graphql-tag';
 import {apollo} from '../../../src/support/apollo/apollo';
 import {apolloClient} from '../../../src/support/apollo/apolloClient';
-import {isSecretKey, MASK, maskSecrets} from '../../../src/support/maskSecrets';
+import {isSecretKey, MASK, maskSecrets, maskSecretsInText} from '../../../src/support/maskSecrets';
 import {executeGroovy} from '../../../src/support/provisioning/executeGroovy';
-import {runProvisioningScript} from '../../../src/support/provisioning/runProvisioningScript';
+import {runProvisioningScript, RunProvisioningScriptParams} from '../../../src/support/provisioning/runProvisioningScript';
 import {Log} from '../../../src/utils/Logger';
 
 Cypress.Commands.add('apollo', {prevSubject: 'optional'}, apollo);
@@ -107,6 +108,22 @@ describe('maskSecrets', () => {
         });
     });
 
+    it('masks the value of a secret that a name or a property gives', () => {
+        expect(maskSecrets({property: 'j:password', value: 'p', language: 'en'}))
+            .to.deep.equal({property: 'j:password', value: MASK, language: 'en'});
+        expect(maskSecrets([{name: 'apiTokens', values: ['t1', 't2']}, {name: 'j:email', value: 'a@b.c'}, {name: 'token', value: null}]))
+            .to.deep.equal([{name: 'apiTokens', values: MASK}, {name: 'j:email', value: 'a@b.c'}, {name: 'token', value: null}]);
+    });
+
+    it('masks a long text quickly', () => {
+        const fields = Array.from({length: 20000}, (_, i) => `"field${i}":${i}`).join(',');
+        const start = Date.now();
+        expect(maskSecretsInText(`{${fields},"password":"p"}`).endsWith(`"password":${MASK}}`)).to.equal(true);
+        const encoded = 'a'.repeat(200000);
+        expect(maskSecretsInText(encoded) === encoded).to.equal(true);
+        expect(Date.now() - start).to.be.lessThan(2000);
+    });
+
     it('copies a cyclic value', () => {
         const value: { password: string, self?: unknown } = {password: 'p'};
         value.self = value;
@@ -180,6 +197,35 @@ describe('Commands that log secrets', () => {
         });
     });
 
+    [
+        {title: 'YAML', text: '- editConfiguration: "org.x"\n  properties:\n    user: jdoe\n    password: text, value # note\n    apiToken: "text, value"'},
+        {title: 'flow YAML', text: '- createUser: {user: jdoe, password: text, value}'},
+        {title: 'JSON', text: '[{"createUser":"jdoe","password":"text, value","token":"a\\"text, value"}]'},
+        {title: 'a first operation', text: '- password: "text, value"\n  user: jdoe'}
+    ].forEach(({title, text}) => {
+        it(`runProvisioningScript masks the secrets written in a script as ${title}`, () => {
+            const log = cy.spy(Cypress, 'log').log(false);
+            cy.runProvisioningScript({script: {fileContent: text, type: 'text/plain'}, jahiaServer: server()});
+            cy.then(() => {
+                const options = logOf(log, 'runProvisioningScript');
+                const props = options.consoleProps();
+                expect(options.message).to.not.contain('text, value');
+                expect(props.Script.fileContent).to.contain('jdoe').and.contain(MASK);
+                expect(pathsOf(props, 'text, value')).to.deep.equal([]);
+            });
+        });
+    });
+
+    it('runProvisioningScript masks a secret in its Operations', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        cy.runProvisioningScript({script: [{password: 'operation-value', createUser: 'jdoe'}, {installBundle: 'my-bundle'}], jahiaServer: server()});
+        cy.then(() => {
+            const props = logOf(log, 'runProvisioningScript').consoleProps();
+            expect(props.Operations).to.deep.equal([`password: ${MASK}`, 'installBundle: my-bundle']);
+            expect(pathsOf(props, 'operation-value')).to.deep.equal([]);
+        });
+    });
+
     it('runProvisioningScript sends the real replacements', () => {
         const append = cy.spy(FormData.prototype, 'append').log(false);
         cy.runProvisioningScript({
@@ -198,6 +244,47 @@ describe('Commands that log secrets', () => {
             expect(options.message).to.not.contain('replaced-value');
             expect(props['Script Content'].trim()).to.equal(`createUser("jdoe", "${MASK}")`);
             expect(pathsOf(props, 'replaced-value')).to.deep.equal([]);
+        });
+    });
+
+    it('executeGroovy sends the real replacements', () => {
+        const append = cy.spy(FormData.prototype, 'append').log(false);
+        cy.executeGroovy('maskSecrets.groovy', {USERNAME: 'jdoe', PASSWORD: 'replaced-value'}, server());
+        cy.then(() => {
+            const file = append.getCalls().find(call => call.args[0] === 'file');
+            return (file.args[1] as unknown as Blob).text();
+        }).should('contain', 'createUser("jdoe", "replaced-value")');
+    });
+
+    it('executeGroovy masks the secrets of its Result', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        Cypress.Commands.overwrite('runProvisioningScript', (() => cy.wrap([{user: 'jdoe', apiToken: 'result-value'}], {log: false})) as Cypress.CommandFnWithOriginalFn<'runProvisioningScript'>);
+        cy.executeGroovy('maskSecrets.groovy').should('deep.equal', {user: 'jdoe', apiToken: 'result-value'});
+        cy.then(() => {
+            Cypress.Commands.overwrite('runProvisioningScript', ((_original: unknown, params: RunProvisioningScriptParams) =>
+                runProvisioningScript(params)) as unknown as Cypress.CommandFnWithOriginalFn<'runProvisioningScript'>);
+            expect(logOf(log, 'executeGroovy').consoleProps().Result).to.deep.equal({user: 'jdoe', apiToken: MASK});
+        });
+    });
+
+    it('apolloClient sends the real credentials', () => {
+        cy.intercept('POST', '**/modules/graphql', {body: {data: {ok: true}}}).as('graphql');
+        cy.then(() => apolloClient({...server(), url: window.location.origin}, {log: false, setCurrentApolloClient: false}))
+            .then(client => (client as unknown as ApolloClient<unknown>).query({query: gql`query { ok }`}));
+        cy.wait('@graphql').its('request.headers.authorization').should('equal', `Basic ${serverAuth}`);
+    });
+
+    it('Log.json masks the secrets of a class instance', () => {
+        class User {
+            name = 'jdoe';
+            password = 'json-value';
+        }
+
+        const log = cy.spy(Cypress, 'log').log(false);
+        Log.json(Log.LEVEL.INFO, {user: new User()} as unknown as string);
+        cy.then(() => {
+            const {message} = logOf(log, 'ptf-info');
+            expect(message).to.contain('jdoe').and.contain(MASK).and.not.contain('json-value');
         });
     });
 
@@ -221,6 +308,23 @@ describe('Commands that log secrets', () => {
             const options = logOf(log, 'apollo');
             expect(options.message).to.contain(`"password":"${MASK}"`).and.not.contain('s3cret');
             expect(options.consoleProps().Variables).to.deep.equal({user: 'jdoe', password: MASK});
+        });
+    });
+
+    it('cy.apollo masks the secrets of its result, and still sends and yields the real values', () => {
+        const log = cy.spy(Cypress, 'log').log(false);
+        const result = {data: {user: 'jdoe', createToken: 'result-value'}, errors: [{message: 'partial', extensions: {token: 'result-value'}}]};
+        const mutate = cy.stub().log(false).resolves(result);
+        cy.wrap({mutate}, {log: false}).apollo({
+            mutation: gql`mutation createToken($password: String) { createToken }`,
+            variables: {password: 'variable-value'}
+        }).should('equal', result);
+        cy.then(() => {
+            expect(mutate.firstCall.args[0].variables).to.deep.equal({password: 'variable-value'});
+            const props = logOf(log, 'apollo').consoleProps();
+            expect(props.Data).to.deep.equal({user: 'jdoe', createToken: MASK});
+            expect(props.Errors[0].message).to.equal('partial');
+            expect(pathsOf(props, 'result-value')).to.deep.equal([]);
         });
     });
 });

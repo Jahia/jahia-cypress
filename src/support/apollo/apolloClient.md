@@ -51,5 +51,5 @@ cy.apolloClient()
 
 When clicking on `apClient` within the command log, the console outputs the following:
 
-- `Auth`: the authentication used
-- `Yielded`: the apollo client
+- `Config`: the passed config, with its password or its token shown as `***`
+- `Yielded`: the URL of the client. The command yields the client itself.

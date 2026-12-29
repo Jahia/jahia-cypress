@@ -47,7 +47,7 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
             Replacements: maskSecrets(replacements ?? {}),
             Server: jahiaServer.url,
             Duration: duration === undefined ? 'pending' : `${duration}ms`,
-            Result: result
+            Result: maskSecrets(result)
         })
     });
 

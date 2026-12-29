@@ -117,7 +117,9 @@ cy.runProvisioningScript({
 
 When clicking on `runProvisioningScript` within the command log, the console outputs the following:
 
-- **Script**: The name and content of the script sent.
+- **Script**: The name and content of the script, before its replacements.
 - **Files**: The name and content of every additional file sent.
 - **Response**: The response from the REST call.
-- **Yielded**: The JSON result yielded.
+- **Result**: The JSON result yielded.
+
+The value of each key that names a secret, such as `password` or `token`, shows as `***`. Jahia receives the real values. A YAML value that spans several lines is not masked.

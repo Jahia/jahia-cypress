@@ -115,9 +115,9 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
                         Status: hasErrors ?
                             `error${isCaughtError ? `: ${(result as unknown as Error).message}` : ''}` :
                             'success',
-                        Data: (result as any)?.data ?? null,
-                        Errors: errors,
-                        Yielded: result
+                        Data: maskSecrets((result as any)?.data ?? null),
+                        Errors: maskSecrets(errors),
+                        Yielded: maskSecrets(result)
                     };
                 }
             });

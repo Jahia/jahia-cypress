@@ -1,5 +1,5 @@
 import RequestOptions = Cypress.RequestOptions;
-import {maskSecrets} from '../maskSecrets';
+import {maskSecrets, maskSecretsInText} from '../maskSecrets';
 
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
@@ -83,6 +83,13 @@ const serverDefaults: JahiaServer = {
 
 function isFormFile(script: FormFile | StringDictionary[]): script is FormFile {
     return Boolean((script as FormFile)?.fileContent || (script as FormFile)?.fileName);
+}
+
+function maskScript(script: FormFile | StringDictionary[]): FormFile | StringDictionary[] {
+    const masked = maskSecrets(script);
+    return isFormFile(masked) && masked.fileContent ?
+        {...masked, fileContent: maskSecretsInText(masked.fileContent)} :
+        masked;
 }
 
 function getScriptSummary(script: FormFile | StringDictionary[]): string {
@@ -173,7 +180,7 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
     let result: any;
     let logger: Cypress.Log;
 
-    const scriptSummary = getScriptSummary(script);
+    const scriptSummary = maskSecretsInText(getScriptSummary(script));
     const replacementsFromFiles = files
         ?.filter(f => f.replacements && Object.keys(f.replacements).length > 0)
         .map(f => `${f.fileName}: ${JSON.stringify(maskSecrets(f.replacements))}`);
@@ -185,11 +192,12 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
             displayName: 'provScript',
             message: `${scriptSummary} @ ${jahiaServer.url}`,
             consoleProps: () => {
+                const maskedScript = maskScript(script);
                 return {
-                    Script: maskSecrets(script),
-                    Operations: isFormFile(script) ?
+                    Script: maskedScript,
+                    Operations: isFormFile(maskedScript) ?
                         undefined :
-                        script?.map(op => `${Object.keys(op)[0]}: ${Object.values(op)[0]}`),
+                        maskedScript?.map(op => `${Object.keys(op)[0]}: ${Object.values(op)[0]}`),
                     Files: files?.map(f => f.fileName ?? 'inline file') ?? [],
                     Replacements: replacementsFromFiles?.length > 0 ? replacementsFromFiles : undefined,
                     Server: jahiaServer.url,
