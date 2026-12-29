@@ -5,16 +5,16 @@ import {JahiaServer} from '../support';
  * earlier run left the site in the default workspace only: call `deleteSite` first, which removes it.
  * @param {string} siteKey Key of the site to create.
  * @param {object} config Template set, server name and default locale of the site, and its languages as a
- * comma-separated list. The languages default to the locale.
+ * comma-separated list. The server name defaults to `localhost`, and the languages to the locale.
  * @param {JahiaServer} jahiaServer Optional Jahia server that creates the site, such as a node of a cluster.
  * @returns {Cypress.Chainable} Cypress chainable for the script result. The test fails when the script fails.
  */
 // eslint-disable-next-line default-param-last
-export const createSite = (siteKey: string, config: {languages?: string, templateSet: string, serverName: string, locale: string} = {templateSet: 'dx-base-demo-templates', serverName: 'localhost', locale: 'en'}, jahiaServer?: JahiaServer): Cypress.Chainable => {
+export const createSite = (siteKey: string, config: {languages?: string, templateSet: string, serverName?: string, locale: string} = {templateSet: 'dx-base-demo-templates', locale: 'en'}, jahiaServer?: JahiaServer): Cypress.Chainable => {
     return cy.executeGroovy('groovy/admin/createSite.groovy', {
         siteKey,
         templateSet: config.templateSet,
-        serverName: config.serverName,
+        serverName: config.serverName || 'localhost',
         locale: config.locale,
         languages: (config.languages || config.locale).split(',').map(language => language.trim())
     }, jahiaServer);

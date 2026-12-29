@@ -197,6 +197,13 @@ describe('Groovy scripts of executeGroovy', () => {
             });
         });
 
+        it('createSite names the server localhost when the config gives no server name', () => {
+            createSite('site1', {templateSet: 'tpl', locale: 'fr'}).then(() => {
+                expect(decodedParams(calls[0])).to.deep.equal(
+                    {siteKey: 'site1', templateSet: 'tpl', serverName: 'localhost', locale: 'fr', languages: ['fr']});
+            });
+        });
+
         it('the site helpers pass their defaults and names, each to its script', () => {
             createSite('site1');
             editSite('site"$', {serverName: 'host"$'});

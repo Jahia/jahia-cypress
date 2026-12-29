@@ -85,7 +85,7 @@ name, a password or the data of `jfaker`.
   polls a script with `cy.waitUntil` until it succeeds.
 - `createSite` fails the test when an earlier run left the site in the default workspace only, and `jahia.log`
   shows `site already exists`. Call `deleteSite` first, which removes such a site.
-- `createSite` fails the test when the call gives no `serverName`.
+- `createSite` names the server `localhost` when the call gives no `serverName`. The name was the text `undefined`.
 - `abortAllWorkflows` and `validateAllWorkflows` fail the test when their script fails. Their scripts do not change.
 - The user, group and site scripts of `groovy/admin/` read `__GROOVY_PARAMS__`, and the helpers that run them pass
   their values as an object: `createUser`, `deleteUser`, `createGroup`, `deleteGroup`, `addUserToGroup`, `createSite`,
