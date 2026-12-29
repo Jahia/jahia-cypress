@@ -81,7 +81,7 @@ export const restoreAclInheritance = (path: string): Cypress.Chainable => {
 };
 
 /**
- * Creates a Jahia user using the Groovy fixture.
+ * Creates a Jahia user using the Groovy fixture. The test fails when the script fails or gives no result.
  * @param {string} userName Username of the user to create.
  * @param {string} password Password for the new user. Defaults to "password" when empty.
  * @param {{name: string, value: string}[]} properties Optional user properties to set on creation.

@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any, @typescript-eslint/no-namespace */
+import {replacePlaceholders} from './replacePlaceholders';
 
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
@@ -64,16 +65,6 @@ const toText = (scriptFile: string, replacements: GroovyReplacements): { [key: s
     }));
 
 /**
- * Applies the replacements to a script, as `runProvisioningScript` does before it sends the script, to show the
- * script that Jahia receives in the console of the command.
- * @param content - The text of the script.
- * @param replacements - The text of each placeholder.
- * @returns The script with each placeholder replaced.
- */
-const replaceAll = (content: string, replacements: { [key: string]: string }): string =>
-    Object.keys(replacements).reduce((text, key) => text.replaceAll(key, replacements[key]), content);
-
-/**
  * Runs a Groovy script of the fixtures on Jahia, through the provisioning API.
  *
  * A script that contains `__GROOVY_PARAMS__` gets its values as one object (`def params = __GROOVY_PARAMS__`), which
@@ -123,7 +114,7 @@ export const executeGroovy = function (
         const fileReplacements = content.includes(GROOVY_PARAMS) ?
             {[GROOVY_PARAMS]: encodeParams(replacements)} :
             toText(scriptFile, replacements);
-        scriptContent = replaceAll(content, fileReplacements);
+        scriptContent = replacePlaceholders(content, fileReplacements);
 
         return cy.runProvisioningScript({
             script: {

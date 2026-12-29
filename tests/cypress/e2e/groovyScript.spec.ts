@@ -1,4 +1,5 @@
 import {executeGroovy, GROOVY_PARAMS} from '../../../src/support/provisioning/executeGroovy';
+import {replacePlaceholders} from '../../../src/support/provisioning/replacePlaceholders';
 import {RunProvisioningScriptParams} from '../../../src/support/provisioning/runProvisioningScript';
 import {addUserToGroup, createGroup, createUser, deleteGroup, deleteUser} from '../../../src/utils/UsersHelper';
 import {createSite, deleteSite, editSite} from '../../../src/utils/SiteHelper';
@@ -33,7 +34,7 @@ Cypress.Commands.overwrite('fixture', ((originalFn: (...args: unknown[]) => Cypr
 /** The script as Jahia receives it: the file with its replacements applied. */
 const sentScript = (call: RunProvisioningScriptParams): string => {
     const file = call.files[0];
-    return Object.keys(file.replacements).reduce((text, key) => text.replaceAll(key, file.replacements[key]), file.fileContent);
+    return replacePlaceholders(file.fileContent, file.replacements);
 };
 
 /** The values that the script decodes from its Base64 JSON. */
