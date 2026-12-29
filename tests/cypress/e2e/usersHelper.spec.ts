@@ -15,7 +15,6 @@ Cypress.Commands.add('runProvisioningScript', runProvisioningScript);
 Cypress.Commands.overwrite('fixture', ((originalFn: unknown, path: string) =>
     cy.readFile(`../fixtures/${path}`, 'utf8', {log: false})) as unknown as Cypress.CommandFnWithOriginalFn<'fixture'>);
 
-// Keeps each script as Jahia receives it, and answers in its place
 Cypress.Commands.overwrite('request', ((originalFn: unknown, request: {body: FormData}) =>
     cy.wrap((request.body.get('file') as File).text(), {log: false}).then((script: string) => {
         scripts.push(script);
@@ -29,11 +28,11 @@ describe('user and group helpers', () => {
     });
 
     it('createUser escapes the name, the password and the properties', () => {
-        createUser(nasty, nasty, [{name: 'j:firstName', value: nasty}], 'site1');
+        createUser(nasty, nasty, [{name: nasty, value: nasty}], 'site1');
         cy.then(() => {
             expect(scripts).to.have.length(1);
             expect(scripts[0]).to.contain(`userManagerService.createUser("${escaped}", siteKey, "${escaped}", properties, session)`);
-            expect(scripts[0]).to.contain(`properties.setProperty("j:firstName", "${escaped}")`);
+            expect(scripts[0]).to.contain(`properties.setProperty("${escaped}", "${escaped}")`);
             expect(scripts[0]).to.contain('String siteKey = "site1"');
         });
     });
@@ -49,6 +48,17 @@ describe('user and group helpers', () => {
             expect(scripts[0]).to.contain('userManagerService.createUser("uPASSWORD", siteKey, "pSITEKEYpUSER_PROPERTIESpUSERNAME", properties, session)');
             expect(scripts[0]).to.contain('properties.setProperty("j:firstName", "fSITEKEY")');
             expect(scripts[0]).to.contain('String siteKey = "site1"');
+        });
+    });
+
+    it('converts the numbers that a JavaScript test passes', () => {
+        const number = 42 as unknown as string;
+        createUser(number, number, [{name: 'age', value: number}]);
+        cy.executeGroovy('groovy/logger.groovy', {MESSAGE: number});
+        cy.then(() => {
+            expect(scripts[0]).to.contain('userManagerService.createUser("42", siteKey, "42", properties, session)');
+            expect(scripts[0]).to.contain('properties.setProperty("age", "42")');
+            expect(scripts[1]).to.contain('logger.info("42")');
         });
     });
 
@@ -79,12 +89,15 @@ describe('user and group helpers', () => {
 
     it('the other helpers escape the names', () => {
         deleteUser(nasty);
-        createGroup(nasty);
-        deleteGroup(nasty);
-        addUserToGroup(nasty, nasty);
+        createGroup(nasty, true, 'site1');
+        deleteGroup(nasty, 'site1');
+        addUserToGroup(nasty, nasty, 'site1');
         cy.then(() => {
             expect(scripts).to.have.length(4);
             expect(scripts[0]).to.contain(`userManagerService.getUserPath("${escaped}")`);
+            expect(scripts[1]).to.contain('String operation = "create"').and.to.contain('Boolean.parseBoolean("true")');
+            expect(scripts[2]).to.contain('String operation = "delete"');
+            scripts.slice(1).forEach(script => expect(script).to.contain('"site1".equals("") ? null : "site1"'));
             expect(scripts[1]).to.contain(`String groupName = "${escaped}"`);
             expect(scripts[2]).to.contain(`String groupName = "${escaped}"`);
             expect(scripts[3]).to.contain(`lookupUser("${escaped}")`);

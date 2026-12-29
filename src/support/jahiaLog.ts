@@ -23,9 +23,9 @@ const logMarkerEnabled = (): boolean => {
 };
 
 /**
- * Escapes text for the inside of a Groovy double-quoted string. `executeGroovy` substitutes the
- * message into `logger.info("MESSAGE")` as is, so a `"` ends the string early, and a `$` or a `\`
- * starts an interpolation or an escape.
+ * Escapes text for the inside of a Groovy double-quoted string. `executeGroovy` inserts a value into
+ * the script as is, so a `"` ends the string early, and a `$` or a `\` starts an interpolation or an
+ * escape. A value that is not a string is converted, because a JavaScript test can pass a number.
  * @param text - The text to place between the double quotes.
  * @returns The text with `\`, `"`, `$` and line breaks escaped.
  */
