@@ -2,8 +2,7 @@
  * Replaces each placeholder of a text with its value. The text is read once, so a value stays as it is,
  * even when it contains the name of a placeholder or a pattern of `String.replace` such as `$&`.
  *
- * Temporary: to be removed with the next major version, where the values of a script travel as Base64 JSON, see
- * https://github.com/Jahia/jahia-cypress/pull/317
+ * It serves the files of `runProvisioningScript`, and the Groovy scripts that do not read `__GROOVY_PARAMS__`.
  *
  * @param content - The text that contains the placeholders.
  * @param replacements - The value of each placeholder.

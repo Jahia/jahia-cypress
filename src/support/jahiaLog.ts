@@ -95,7 +95,8 @@ export const logMarker = (message: string): void => {
         return;
     }
 
-    withPreservedCookies(() => cy.executeGroovy(loggerScript, {MESSAGE: escapeGroovyString(message)}));
+    // A marker that fails to reach the log must not fail the test it marks
+    withPreservedCookies(() => cy.executeGroovy(loggerScript, {MESSAGE: escapeGroovyString(message)}, undefined, {failOnError: false}));
 };
 
 /**

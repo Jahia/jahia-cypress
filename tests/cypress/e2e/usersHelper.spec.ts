@@ -4,7 +4,6 @@ import {addUserToGroup, createGroup, createUser, deleteGroup, deleteUser} from '
 
 // Characters that a Groovy string or String.replaceAll treats as special
 const nasty = 'p"a$s ${1+1} \\ $& $\' $$\nend';
-const escaped = 'p\\"a\\$s \\${1+1} \\\\ \\$& \\$\' \\$\\$\\nend';
 
 let scripts: string[];
 let answer: string; // The body of the response of Jahia
@@ -21,45 +20,35 @@ Cypress.Commands.overwrite('request', ((originalFn: unknown, request: {body: For
         return {status: 200, body: new TextEncoder().encode(answer).buffer};
     })) as unknown as Cypress.CommandFnWithOriginalFn<'request'>);
 
+/** The values that Jahia decodes from the script it receives. */
+const sentValues = (script: string): unknown => {
+    const base64 = script.match(/new String\('([A-Za-z0-9+/=]+)'\.decodeBase64\(\), 'UTF-8'\)/)[1];
+    return JSON.parse(Cypress.Buffer.from(base64, 'base64').toString('utf8'));
+};
+
 describe('user and group helpers', () => {
     beforeEach(() => {
         scripts = [];
         answer = '[".installed"]';
     });
 
-    it('createUser escapes the name, the password and the properties', () => {
+    it('createUser sends the name, the password and the properties encoded', () => {
         createUser(nasty, nasty, [{name: nasty, value: nasty}], 'site1');
         cy.then(() => {
             expect(scripts).to.have.length(1);
-            expect(scripts[0]).to.contain(`userManagerService.createUser("${escaped}", siteKey, "${escaped}", properties, session)`);
-            expect(scripts[0]).to.contain(`properties.setProperty("${escaped}", "${escaped}")`);
-            expect(scripts[0]).to.contain('String siteKey = "site1"');
+            expect(sentValues(scripts[0])).to.deep.equal({userName: nasty, password: nasty, siteKey: 'site1', properties: [{name: nasty, value: nasty}]});
+            expect(scripts[0]).not.to.contain('p"a').and.not.to.contain('__GROOVY_PARAMS__');
         });
     });
 
-    it('createUser keeps plain values and the default password', () => {
-        createUser('user1', '');
-        cy.then(() => expect(scripts[0]).to.contain('userManagerService.createUser("user1", siteKey, "password", properties, session)'));
+    it('executeGroovy keeps a value that contains the name of a placeholder', () => {
+        cy.executeGroovy('groovy/logger.groovy', {MESSAGE: 'a logger b', logger: 'MESSAGE'});
+        cy.then(() => expect(scripts[0]).to.contain('MESSAGE.info("a logger b")'));
     });
 
-    it('createUser keeps a value that contains the name of a placeholder', () => {
-        createUser('uPASSWORD', 'pSITEKEYpUSER_PROPERTIESpUSERNAME', [{name: 'j:firstName', value: 'fSITEKEY'}], 'site1');
-        cy.then(() => {
-            expect(scripts[0]).to.contain('userManagerService.createUser("uPASSWORD", siteKey, "pSITEKEYpUSER_PROPERTIESpUSERNAME", properties, session)');
-            expect(scripts[0]).to.contain('properties.setProperty("j:firstName", "fSITEKEY")');
-            expect(scripts[0]).to.contain('String siteKey = "site1"');
-        });
-    });
-
-    it('converts the numbers that a JavaScript test passes', () => {
-        const number = 42 as unknown as string;
-        createUser(number, number, [{name: 'age', value: number}]);
-        cy.executeGroovy('groovy/logger.groovy', {MESSAGE: number});
-        cy.then(() => {
-            expect(scripts[0]).to.contain('userManagerService.createUser("42", siteKey, "42", properties, session)');
-            expect(scripts[0]).to.contain('properties.setProperty("age", "42")');
-            expect(scripts[1]).to.contain('logger.info("42")');
-        });
+    it('executeGroovy converts the number that a JavaScript test passes', () => {
+        cy.executeGroovy('groovy/logger.groovy', {MESSAGE: 42});
+        cy.then(() => expect(scripts[0]).to.contain('logger.info("42")'));
     });
 
     it('executeGroovy replaces a placeholder with special characters, and nothing without replacements', () => {
@@ -72,14 +61,14 @@ describe('user and group helpers', () => {
     });
 
     Object.entries({
-        'its script fails': '[".failed"]',
-        'Jahia gives no result': '[]',
-        'the answer of Jahia is not JSON': '<html></html>'
-    }).forEach(([label, body]) => {
+        'its script fails': {body: '[".failed"]', message: 'groovy/admin/createUser.groovy failed on Jahia'},
+        'Jahia gives no result': {body: '[]', message: 'Jahia gave no result for groovy/admin/createUser.groovy'},
+        'the answer of Jahia is not JSON': {body: '<html></html>', message: 'Jahia gave no result for groovy/admin/createUser.groovy'}
+    }).forEach(([label, {body, message}]) => {
         it(`createUser fails the test when ${label}`, done => {
             answer = body;
             cy.on('fail', error => {
-                expect(error.message).to.contain('createUser failed for the user user1');
+                expect(error.message).to.contain(message);
                 done();
             });
             createUser('user1', 'password');
@@ -87,21 +76,18 @@ describe('user and group helpers', () => {
         });
     });
 
-    it('the other helpers escape the names', () => {
+    it('the other helpers send the names encoded', () => {
         deleteUser(nasty);
         createGroup(nasty, true, 'site1');
         deleteGroup(nasty, 'site1');
         addUserToGroup(nasty, nasty, 'site1');
         cy.then(() => {
-            expect(scripts).to.have.length(4);
-            expect(scripts[0]).to.contain(`userManagerService.getUserPath("${escaped}")`);
-            expect(scripts[1]).to.contain('String operation = "create"').and.to.contain('Boolean.parseBoolean("true")');
-            expect(scripts[2]).to.contain('String operation = "delete"');
-            scripts.slice(1).forEach(script => expect(script).to.contain('"site1".equals("") ? null : "site1"'));
-            expect(scripts[1]).to.contain(`String groupName = "${escaped}"`);
-            expect(scripts[2]).to.contain(`String groupName = "${escaped}"`);
-            expect(scripts[3]).to.contain(`lookupUser("${escaped}")`);
-            expect(scripts[3]).to.contain(`lookupGroup(siteKey, "${escaped}", session)`);
+            expect(scripts.map(sentValues)).to.deep.equal([
+                {userName: nasty},
+                {operation: 'create', groupName: nasty, hidden: true, siteKey: 'site1'},
+                {operation: 'delete', groupName: nasty, siteKey: 'site1'},
+                {userName: nasty, groupName: nasty, siteKey: 'site1'}
+            ]);
         });
     });
 });
