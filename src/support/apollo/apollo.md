@@ -77,5 +77,7 @@ The Apollo Query or Mutation result object (`ApolloQueryResult` / `FetchResult`)
 
 When clicking on `apollo` within the command log, the console outputs the following:
 
-- `Options`: the passed options
-- `Yielded`: the full result
+- `Variables`: the variables of the operation
+- `Data`, `Errors` and `Yielded`: the result of the operation
+
+The value of each key that names a secret, such as `password` or `token`, shows as `***`. The command sends and yields the real values. A secret written in the query itself is shown, so pass it as a variable.

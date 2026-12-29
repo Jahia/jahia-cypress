@@ -54,7 +54,10 @@ cy.executeGroovy("script.groovy").then(result => { console.log(result) })
 When clicking on `groovy` within the command log, the console outputs the following:
 
 - **Script**: The name of the Groovy script file executed.
+- **Script Content**: The content of the script, with its replacements.
 - **Replacements**: The replacement map applied to the script, if any.
 - **Server**: The Jahia server URL targeted.
 - **Duration**: Elapsed time from invocation to completion.
 - **Result**: The first operation result returned by the provisioning API.
+
+The value of each key that names a secret, such as `PASSWORD` or `token`, shows as `***`. The script runs with the real values.

@@ -13,6 +13,8 @@
  *       It tells the logger to log only messages with the given level and above.
  */
 
+import {isSecretKey, MASK, maskSecrets} from '../support/maskSecrets';
+
 /**
  * ENV variable to store the logging verbosity level
  */
@@ -148,11 +150,13 @@ function warning(message: string): Cypress.Chainable {
 /**
  * Logs JSON object with logging level given
  * @param {LEVEL} level - log level (e.g. 'INFO', 'DEBUG')
- * @param {string} text - json object to be logged
+ * @param {unknown} object - json object to be logged
  * @returns {Cypress.Chainable} - Cypress chainable object
  */
-function json(level: LEVEL, text: string): Cypress.Chainable {
-    return _send_(level, JSON.stringify(text, null, 2));
+function json(level: LEVEL, object: unknown): Cypress.Chainable {
+    // The replacer masks class instances, which maskSecrets returns as they are
+    const replacer = (key: string, value: unknown) => (isSecretKey(key) && value !== null && value !== undefined ? MASK : value);
+    return _send_(level, JSON.stringify(maskSecrets(object), replacer, 2));
 }
 
 /**

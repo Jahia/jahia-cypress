@@ -1,5 +1,6 @@
 import {replacePlaceholders} from './replacePlaceholders';
 import RequestOptions = Cypress.RequestOptions;
+import {maskSecrets, maskSecretsInText} from '../maskSecrets';
 
 // Load type definitions that come with Cypress module
 /// <reference types="cypress" />
@@ -41,7 +42,6 @@ export type JahiaServer = {
 
 function processContent(formFile: FormFile) {
     const content = replacePlaceholders(formFile.fileContent, formFile.replacements);
-    formFile.fileContent = content;
     // If the file has an encoding, create a Blob with the new Blob constructor. It handle correctly the encoding
     // for the groovy scripts
     // Did not change for all files because jar files can be added as well, which are binary files
@@ -78,6 +78,13 @@ const serverDefaults: JahiaServer = {
 
 function isFormFile(script: FormFile | StringDictionary[]): script is FormFile {
     return Boolean((script as FormFile)?.fileContent || (script as FormFile)?.fileName);
+}
+
+function maskScript(script: FormFile | StringDictionary[]): FormFile | StringDictionary[] {
+    const masked = maskSecrets(script);
+    return isFormFile(masked) && masked.fileContent ?
+        {...masked, fileContent: maskSecretsInText(masked.fileContent)} :
+        masked;
 }
 
 function getScriptSummary(script: FormFile | StringDictionary[]): string {
@@ -168,10 +175,10 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
     let result: any;
     let logger: Cypress.Log;
 
-    const scriptSummary = getScriptSummary(script);
+    const scriptSummary = maskSecretsInText(getScriptSummary(script));
     const replacementsFromFiles = files
         ?.filter(f => f.replacements && Object.keys(f.replacements).length > 0)
-        .map(f => `${f.fileName}: ${JSON.stringify(f.replacements)}`);
+        .map(f => `${f.fileName}: ${JSON.stringify(maskSecrets(f.replacements))}`);
 
     if (options.log) {
         logger = Cypress.log({
@@ -180,22 +187,27 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
             displayName: 'provScript',
             message: `${scriptSummary} @ ${jahiaServer.url}`,
             consoleProps: () => {
+                const maskedScript = maskScript(script);
                 return {
-                    Script: script,
-                    Operations: isFormFile(script) ?
+                    Script: maskedScript,
+                    Operations: isFormFile(maskedScript) ?
                         undefined :
-                        script?.map(op => `${Object.keys(op)[0]}: ${Object.values(op)[0]}`),
+                        maskedScript?.map(op => `${Object.keys(op)[0]}: ${Object.values(op)[0]}`),
                     Files: files?.map(f => f.fileName ?? 'inline file') ?? [],
                     Replacements: replacementsFromFiles?.length > 0 ? replacementsFromFiles : undefined,
                     Server: jahiaServer.url,
                     'HTTP Status': response ? `${response.status} ${response.statusText}` : 'pending',
                     Duration: response ? `${response.duration}ms` : 'pending',
-                    Result: result,
-                    Response: response
+                    Result: maskSecrets(result),
+                    Response: maskSecrets(response)
                 };
             }
         });
     }
+
+    // Cypress lists the request headers, authorization included, in the error of a failed request. It refuses
+    // to retry on a failed status with failOnStatusCode: false, so such a call keeps the error of Cypress.
+    const failsOnStatusCode = (requestOptions.failOnStatusCode ?? true) && !requestOptions.retryOnStatusCodeFailure;
 
     const request: Partial<RequestOptions> = {
         url: `${jahiaServer.url}/modules/api/provisioning`,
@@ -207,7 +219,8 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
         },
         body: formData,
         log: false,
-        ...requestOptions
+        ...requestOptions,
+        ...(failsOnStatusCode ? {failOnStatusCode: false} : {})
     };
 
     cy.request(request).then(res => {
@@ -231,6 +244,11 @@ export const runProvisioningScript = (paramsOrScript: RunProvisioningScriptParam
                 (Array.isArray(result) && result.some((r: any) => typeof r === 'string' && r.includes('.failed'))); // eslint-disable-line @typescript-eslint/no-explicit-any
             const prefix = hasFailed ? '❌ ' : '✅ ';
             logger.set('message', `${prefix}${scriptSummary} @ ${jahiaServer.url}`);
+        }
+
+        if (failsOnStatusCode && (res.status < 200 || res.status >= 400)) {
+            const body = typeof res.body === 'string' ? res.body : new TextDecoder().decode(res.body);
+            throw new Error(`runProvisioningScript failed on ${request.url}: ${res.status} ${res.statusText}\n${maskSecretsInText(body)}`);
         }
 
         return result;

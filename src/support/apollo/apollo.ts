@@ -7,6 +7,7 @@ import {ApolloClient, ApolloQueryResult, FetchResult, MutationOptions, QueryOpti
 import {DocumentNode} from '@apollo/client/core';
 import gql from 'graphql-tag';
 import {FieldNode, getOperationAST, print} from 'graphql';
+import {maskSecrets} from '../maskSecrets';
 
 declare global {
     namespace Cypress {
@@ -54,6 +55,20 @@ function getOperationLabel(doc: DocumentNode, opType: 'Query' | 'Mutation'): str
     return `[${opType}]`;
 }
 
+// An error is a class instance, which maskSecrets returns as it is
+function maskResult(result: any): unknown {
+    if (!(result instanceof Error)) {
+        return maskSecrets(result);
+    }
+
+    const {message, graphQLErrors, networkError} = result as any;
+    return maskSecrets({
+        message,
+        graphQLErrors,
+        networkError: networkError && {message: networkError.message, result: networkError.result}
+    });
+}
+
 function getQueryBody(doc: DocumentNode): string {
     return doc?.loc?.source?.body ?? print(doc);
 }
@@ -93,7 +108,7 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
         const variables = (apolloOptions as any).variables;
         const sourceLabel = (optionsWithDefaultCache as any)._sourceFile ? ` (${(optionsWithDefaultCache as any)._sourceFile})` : '';
         const variablesLabel = variables && Object.keys(variables).length > 0 ?
-            ` — ${JSON.stringify(variables)}` :
+            ` — ${JSON.stringify(maskSecrets(variables))}` :
             '';
 
         if (log) {
@@ -108,15 +123,15 @@ export const apollo = function (apollo: ApolloClient<any> = this.currentApolloCl
                     const hasErrors = (errors?.length > 0) || isCaughtError;
                     return {
                         Operation: operationLabel,
-                        Variables: variables ?? {},
+                        Variables: maskSecrets(variables ?? {}),
                         [`${opType} Body`]: queryBody,
                         Duration: duration === undefined ? 'pending' : `${duration}ms`,
                         Status: hasErrors ?
                             `error${isCaughtError ? `: ${(result as unknown as Error).message}` : ''}` :
                             'success',
-                        Data: (result as any)?.data ?? null,
-                        Errors: errors,
-                        Yielded: result
+                        Data: maskSecrets((result as any)?.data ?? null),
+                        Errors: maskSecrets(errors),
+                        Yielded: maskResult(result)
                     };
                 }
             });

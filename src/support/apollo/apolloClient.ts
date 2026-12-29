@@ -1,5 +1,6 @@
 import {ApolloClient, from, InMemoryCache, NormalizedCacheObject} from '@apollo/client/core';
 import {formDataHttpLink, uploadLink} from './links';
+import {maskSecrets} from '../maskSecrets';
 
 interface HostConfig {
     token?: string
@@ -63,8 +64,9 @@ export const apolloClient = function (config: HostConfig = {}, options: ApolloCl
             message: 'Create new apollo client',
             consoleProps: () => {
                 return {
-                    Config: config,
-                    Yielded: client
+                    Config: maskSecrets(config),
+                    // The client itself holds the authorization header
+                    Yielded: `ApolloClient @ ${config.url || Cypress.config().baseUrl}`
                 };
             }
         });
