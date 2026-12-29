@@ -42,7 +42,7 @@ function processContent(formFile: FormFile) {
     let content = formFile.fileContent;
     if (formFile.replacements) {
         Object.keys(formFile.replacements).forEach(k => {
-            content = content.replaceAll(k, formFile.replacements[k]);
+            content = content.split(k).join(String(formFile.replacements[k]));
         });
     }
 

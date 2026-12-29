@@ -29,7 +29,7 @@ const logMarkerEnabled = (): boolean => {
  * @param text - The text to place between the double quotes.
  * @returns The text with `\`, `"`, `$` and line breaks escaped.
  */
-export const escapeGroovyString = (text: string): string => text
+export const escapeGroovyString = (text: string): string => String(text)
     .replace(/\\/g, '\\\\')
     .replace(/"/g, '\\"')
     .replace(/\$/g, '\\$')

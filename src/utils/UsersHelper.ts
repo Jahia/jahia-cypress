@@ -1,3 +1,5 @@
+import {escapeGroovyString} from '../support/jahiaLog';
+
 /**
  * Grants one or more roles to a principal on a target node.
  * @param {string} pathOrId JCR node path or identifier where roles are granted.
@@ -81,7 +83,7 @@ export const restoreAclInheritance = (path: string): Cypress.Chainable => {
 };
 
 /**
- * Creates a Jahia user using the Groovy fixture.
+ * Creates a Jahia user using the Groovy fixture. The test fails when the script fails.
  * @param {string} userName Username of the user to create.
  * @param {string} password Password for the new user. Defaults to "password" when empty.
  * @param {{name: string, value: string}[]} properties Optional user properties to set on creation.
@@ -91,13 +93,17 @@ export const restoreAclInheritance = (path: string): Cypress.Chainable => {
 export const createUser = (userName: string, password: string, properties: {name: string, value: string}[] = [], siteKey = ''): void => {
     cy.log(`Creating ${siteKey === '' ? 'server-level ' : ('site-level:' + siteKey)} user with name ${userName}`);
     const userProperties = properties.map(property => {
-        return 'properties.setProperty("' + property.name + '", "' + property.value + '")';
+        return `properties.setProperty("${escapeGroovyString(property.name)}", "${escapeGroovyString(property.value)}")`;
     });
     cy.executeGroovy('groovy/admin/createUser.groovy', {
-        USERNAME: userName,
-        PASSWORD: password ? password : 'password',
+        USERNAME: escapeGroovyString(userName),
+        PASSWORD: escapeGroovyString(password ? password : 'password'),
         USER_PROPERTIES: userProperties ? userProperties.join('\n') : '',
         SITEKEY: siteKey
+    }).then(result => {
+        if (result === '.failed') {
+            throw new Error(`createUser failed for the user ${userName}: see the error of createUser.groovy in jahia.log`);
+        }
     });
 };
 
@@ -127,7 +133,7 @@ export const getUserPath = (username: string, siteKey = ''): Cypress.Chainable =
 export const deleteUser = (userName: string): void => {
     cy.log(`Deleting user ${userName}`);
     cy.executeGroovy('groovy/admin/deleteUser.groovy', {
-        USERNAME: userName
+        USERNAME: escapeGroovyString(userName)
     });
 };
 
@@ -142,7 +148,7 @@ export const createGroup = (groupName: string, hidden?: boolean, siteKey = ''): 
     cy.log(`Creating ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
     cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {
         OPERATION: 'create',
-        GROUPNAME: groupName,
+        GROUPNAME: escapeGroovyString(groupName),
         HIDDEN: hidden ? 'true' : 'false',
         SITEKEY: siteKey
     });
@@ -158,7 +164,7 @@ export const deleteGroup = (groupName: string, siteKey = ''): void => {
     cy.log(`Deleting ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
     cy.executeGroovy('groovy/admin/userGroupHelper.groovy', {
         OPERATION: 'delete',
-        GROUPNAME: groupName,
+        GROUPNAME: escapeGroovyString(groupName),
         SITEKEY: siteKey
     });
 };
@@ -173,8 +179,8 @@ export const deleteGroup = (groupName: string, siteKey = ''): void => {
 export const addUserToGroup = (userName: string, groupName: string, siteKey = ''): void => {
     cy.log(`Add user ${userName} to ${siteKey === '' ? 'server-level' : ('site-level:' + siteKey)} group ${groupName}`);
     cy.executeGroovy('groovy/admin/addUserToGroup.groovy', {
-        USERNAME: userName,
-        GROUPNAME: groupName,
+        USERNAME: escapeGroovyString(userName),
+        GROUPNAME: escapeGroovyString(groupName),
         SITEKEY: siteKey
     });
 };

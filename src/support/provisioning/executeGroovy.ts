@@ -53,7 +53,7 @@ export const executeGroovy = function (scriptFile: string, replacements?: { [key
         let processed = content;
         if (replacements) {
             Object.keys(replacements).forEach(k => {
-                processed = processed.replaceAll(k, replacements[k]);
+                processed = processed.split(k).join(String(replacements[k]));
             });
         }
 
